@@ -780,7 +780,7 @@
     if (def.type === 'sessions') $('#sessionFilter').value = String(ui.session);
 
     if (def.type === 'review') {
-      $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Ý cô ghi được tự xếp vào đúng mục của mẫu nhận xét (từ vựng, BTVN, kỹ năng Nghe – Nói – Đọc – Viết, kỹ năng làm bài). Cô ghi ngắn ở cột <b>Điểm mạnh</b> / <b>Điểm cần cải thiện</b> (mỗi ý một dòng hoặc cách nhau bằng dấu chấm phẩy, ví dụ: <i>đọc kỹ đề; lỗi nhỏ khi viết lại câu</i>) → nhận xét bên dưới tự viết thành câu và kèm gợi ý. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
+      $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Cô ghi ý vào 2 cột <b>Kỹ năng Nghe – Nói – Đọc – Viết</b> và <b>Kỹ năng làm bài</b> (mỗi ý một dòng hoặc cách nhau dấu chấm phẩy), ghi cả điểm tốt lẫn điểm cần cải thiện — web tự tách: <i>tốt, ổn, tiến bộ…</i> là khen; <i>cần, chưa, còn, tuy nhiên…</i> là góp ý (kèm gợi ý). Ý về từ vựng / BTVN tự đưa sang mục 2 / 3. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
       return;
     }
     $('#hint').innerHTML = def.type === 'sessions'
@@ -1227,10 +1227,10 @@
     [/viết lại câu/, 'luyện thêm dạng viết lại câu', 'mỗi ngày con làm 5 câu theo các cấu trúc đã học.'],
     [/chính tả/, 'chú ý viết đúng chính tả', 'con ghi lại những từ hay sai và tự kiểm tra mỗi ngày.'],
     [/phát âm/, 'luyện phát âm chuẩn hơn', 'mỗi ngày con nghe và nhại theo audio bài học khoảng 10 phút.'],
-    [/từ mới|từ vựng/, 'ôn từ vựng đều đặn hơn', 'mỗi ngày con học 5–10 từ bằng flashcard.'],
+    [/từ mới|từ vựng|vốn từ/, 'ôn từ vựng đều đặn hơn', 'mỗi ngày con học 5–10 từ bằng flashcard.'],
     [/trọng tâm|học bài/, 'ôn lại kiến thức trọng tâm kỹ hơn', 'con xem lại phần trọng tâm trong vở trước mỗi buổi học.'],
     [/ngữ pháp|cấu trúc|(^|\s)thì(\s|$)/, 'củng cố thêm kiến thức ngữ pháp', 'con ôn lại công thức và làm thêm 5–10 câu mỗi ngày.'],
-    [/tập trung|mất trật tự|nói chuyện|chú ý|mất tập trung/, 'tập trung hơn trong giờ học', 'con ghi chép ý chính khi cô giảng bài.'],
+    [/tập trung|mất trật tự|nói chuyện|làm việc riêng/, 'tập trung hơn trong giờ học', 'con ghi chép ý chính khi cô giảng bài.'],
     [/\bnghe\b/, 'luyện thêm kỹ năng nghe', 'mỗi ngày con nghe lại bài trên lớp kèm transcript 10–15 phút.'],
     [/đọc/, 'rèn thêm kỹ năng đọc hiểu', 'mỗi ngày con đọc một đoạn ngắn và tóm tắt ý chính.'],
     [/\bnói\b|tự tin|rụt rè|nhút nhát/, 'mạnh dạn, tự tin hơn khi nói', 'mỗi ngày con tập nói 3–5 câu về một chủ đề quen thuộc.'],
@@ -1238,6 +1238,7 @@
     [/chép phạt/, 'hoàn thành bài chép phạt đúng hạn', 'con làm ngay trong buổi tối được giao.'],
     [/btvn|bài tập về nhà|bài về nhà|bài tập/, 'hoàn thành bài tập về nhà đầy đủ hơn', 'con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.'],
     [/muộn|vắng|nghỉ/, 'đi học đầy đủ, đúng giờ', 'khi phải nghỉ, con xin bài và làm bù trong tuần.'],
+    [/phát biểu|xung phong|hăng hái/, 'hăng hái phát biểu xây dựng bài hơn', 'mỗi buổi con đặt mục tiêu giơ tay phát biểu ít nhất 2 lần.'],
     [/sách vở|đồ dùng|quên/, 'chuẩn bị đầy đủ sách vở, đồ dùng học tập', 'con soạn cặp sách từ tối hôm trước theo thời khoá biểu.'],
     [/ghi chép|chép bài|ghi bài/, 'ghi chép bài đầy đủ hơn', 'con ghi lại ý chính và ví dụ cô viết trên bảng.'],
   ];
@@ -1264,43 +1265,93 @@
     if (hits.length > 1) hits = hits.filter(h => h !== 'chăm chỉ, chịu khó');
     return hits.length ? hits.join(', ') : clean(it);
   }
-  /** Một ý cần cải thiện → câu ngắn kèm gợi ý */
-  function weakSentence(it) {
-    const low = it.toLowerCase();
-    const hit = WEAK_LIB.find(([re]) => re.test(low));
-    let sentence;
-    if (wordCount(it) >= 10 || !hit) {
-      const body = clean(it);
-      sentence = /\bcần\b|\bnên\b|\bchưa\b/.test(body) ? 'Con ' + body : 'Con cần ' + body;
-    } else {
-      sentence = 'Con cần ' + hit[1] + contextTail(it);
+  // Ý cô ghi trộn khen + góp ý: tự tách theo chữ (tốt/ổn/tiến bộ… = khen; cần/chưa/còn/tuy nhiên… = góp ý)
+  const NEG_RE = /(^|[\s,.;])(cần|chưa|còn|yếu|kém|hạn chế|sai|quên|ẩu|rụt rè|nhút nhát|không)(?=$|[\s,.;])/i;
+  const POS_RE = /có cải thiện|đã cải thiện|tốt|ổn|tiến bộ|vững|tự tin|chăm|giỏi|chuẩn|trôi chảy|nhanh|đầy đủ|cẩn thận|tích cực|rõ ràng|chắc|lưu loát/i;
+  function classify(it) {
+    const m = /^(.*?)[\s,.;]+(tuy nhiên|nhưng|song|con cần|cần|còn)(\s.*)$/i.exec(it);
+    if (m && m[1].trim() && POS_RE.test(m[1]) && !NEG_RE.test(m[1])) {
+      const conn = m[2].toLowerCase();
+      const rest = (/^(tuy nhiên|nhưng|song)$/.test(conn) ? m[3] : conn + m[3]).trim().replace(/^[,\s]+/, '');
+      return { strong: [m[1].trim().replace(/[,\s]+$/, '')], weak: rest ? [rest] : [] };
     }
-    return `${cap(sentence)}. Gợi ý: ${hit ? hit[2] : DEFAULT_TIP}`;
+    if (NEG_RE.test(it)) return { strong: [], weak: [it] };
+    if (POS_RE.test(it)) return { strong: [it], weak: [] };
+    // không có chữ khen / chê: khớp một vấn đề quen thuộc (đọc đề, lỗi nhỏ, chính tả…) thì là góp ý
+    const low = it.toLowerCase();
+    return WEAK_LIB.some(([re]) => re.test(low)) ? { strong: [], weak: [it] } : { strong: [it], weak: [] };
+  }
+  const isSkillWord = t => /^(kĩ|kỹ) năng/i.test(t);
+  /** Một ý tốt → câu: giữ lời cô (ý dài) hoặc dùng cụm từ trau chuốt (ý ngắn) */
+  function strongSentence(it) {
+    const body = clean(it);
+    return cap((isSkillWord(body) ? '' : 'Con ') + body) + '.';
+  }
+  /** Một ý cần cải thiện → câu ngắn kèm gợi ý */
+  const SECTION_TIP = {
+    vocab: 'mỗi ngày con ôn 5–10 từ bằng flashcard và xem lại phần trọng tâm trước buổi học.',
+    btvn: 'con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.',
+  };
+  function weakSentence(it, sec) {
+    const low = it.toLowerCase();
+    // gợi ý theo từ khoá xuất hiện đầu tiên trong câu
+    let hit = null, at = Infinity;
+    WEAK_LIB.forEach(e => { const i = low.search(e[0]); if (i >= 0 && i < at) { at = i; hit = e; } });
+    let sentence;
+    const body = clean(it);
+    if (isSkillWord(body)) sentence = body;                              // "Kĩ năng nói còn chưa tốt…"
+    else if (NEG_RE.test(body) || /^nên\s/.test(body)) sentence = 'Con ' + body;   // giữ lời cô
+    else if (hit) sentence = 'Con cần ' + hit[1] + contextTail(it);     // "lỗi nhỏ khi viết lại câu" → câu trau chuốt
+    else sentence = 'Con cần ' + body;
+    return `${cap(sentence)}. Gợi ý: ${hit ? hit[2] : (SECTION_TIP[sec] || DEFAULT_TIP)}`;
   }
   const joinPh = g => g.length < 2 ? (g[0] || '') : g.slice(0, -1).join(', ') + (g.some(x => x.includes(',')) ? ', đồng thời ' : ' và ') + g[g.length - 1];
 
-  // Ý cô ghi được xếp vào mục tương ứng của mẫu nhận xét
-  const SECTION_OF = [
+  // Ý về từ vựng / BTVN (dù ghi ở cột nào) đưa sang mục 2 / mục 3
+  const SECTION_OVERRIDE = [
     ['btvn', /btvn|bài tập về nhà|bài về nhà|chép phạt/],
-    ['vocab', /từ mới|từ vựng|trọng tâm|học bài/],
-    ['skill', /phát âm|giao tiếp/],
-    ['test', /đề|lỗi|cẩn thận|ẩu|sót|viết lại câu|ngữ pháp|cấu trúc|(^|\s)thì(\s|$)|trình bày|thời gian|làm bài|chính tả/],
-    ['skill', /\bnghe\b|\bnói\b|phát âm|đọc|viết|giao tiếp|tự tin|rụt rè|nhút nhát/],
+    ['vocab', /từ mới|từ vựng|vốn từ|trọng tâm|học bài/],
   ];
-  function sectionOf(it) { const low = it.toLowerCase(); const f = SECTION_OF.find(([, re]) => re.test(low)); return f ? f[0] : 'test'; }
-  /** Ý cô ghi theo từng mục: {btvn:{strong:[],weak:[]}, vocab, skill, test} */
+  // Ý ghi theo kiểu cũ (Điểm mạnh / Cần cải thiện): đoán cột theo từ khoá xuất hiện trước
+  function legacyCol(it) {
+    const low = it.toLowerCase();
+    const a = low.search(/nghe|nói|noí|đọc|viết|phát âm|trọng âm|tự tin/);
+    const b = low.search(/viết lại câu|đề|lỗi|cẩn thận|ngữ pháp|làm bài|tập trung|nói chuyện|làm việc riêng/);
+    if (a < 0) return 'test';
+    if (b < 0) return 'skill';
+    return a < b ? 'skill' : 'test';
+  }
+  function legacySection(it) {
+    const o = SECTION_OVERRIDE.find(([, re]) => re.test(it.toLowerCase()));
+    return o ? o[0] : legacyCol(it);
+  }
+  /** Ý cô ghi theo từng mục: {btvn, vocab, skill, test} mỗi mục {strong:[], weak:[]} */
   function notesBySection(item) {
     const out = { btvn: { strong: [], weak: [] }, vocab: { strong: [], weak: [] }, skill: { strong: [], weak: [] }, test: { strong: [], weak: [] } };
-    splitItems(item && item.strong).forEach(it => out[sectionOf(it)].strong.push(it));
-    splitItems(item && item.weak).forEach(it => out[sectionOf(it)].weak.push(it));
+    item = item || {};
+    const ovr = x => { const o = SECTION_OVERRIDE.find(([, re]) => re.test(x.toLowerCase())); return o ? o[0] : null; };
+    if (item.skill !== undefined || item.test !== undefined) {
+      [['skill', item.skill], ['test', item.test]].forEach(([col, text]) => splitItems(text).forEach(it => {
+        const c = classify(it);
+        // vế sau ("… nhưng cần …") ở cùng mục với vế trước nếu bản thân nó không nói rõ mục nào
+        const whole = ovr(c.strong[0] || it) || col;
+        c.strong.forEach(x => out[ovr(x) || whole][ 'strong'].push(x));
+        c.weak.forEach(x => out[ovr(x) || whole].weak.push(x));
+      }));
+    } else {
+      splitItems(item.strong).forEach(it => out[legacySection(it)].strong.push(it));
+      splitItems(item.weak).forEach(it => out[legacySection(it)].weak.push(it));
+    }
     return out;
   }
-  /** Câu từ các ý cô ghi trong một mục */
-  function notesText(n) {
+  /** Câu từ các ý cô ghi trong một mục: ý ngắn gộp lại cho gọn, ý dài giữ lời cô */
+  function notesText(n, sec) {
     const parts = [];
-    const ph = [...new Set(n.strong.map(strongPhrase))];
+    const short = n.strong.filter(x => wordCount(x) < 5), long = n.strong.filter(x => wordCount(x) >= 5);
+    const ph = [...new Set(short.map(strongPhrase))];
     if (ph.length) parts.push(`Con ${joinPh(ph)}.`);
-    n.weak.forEach(w => parts.push(weakSentence(w)));
+    long.forEach(x => parts.push(strongSentence(x)));
+    n.weak.forEach(w => parts.push(weakSentence(w, sec)));
     return parts.join(' ');
   }
 
@@ -1363,7 +1414,7 @@
       else if (r >= 0.5) auto = `Con đã có cố gắng (${nums}) nhưng cần ôn luyện thường xuyên hơn. Gợi ý: mỗi ngày con ôn 5–10 từ bằng flashcard và xem lại phần trọng tâm trước buổi học.`;
       else auto = `Con chưa nắm chắc từ vựng và kiến thức trọng tâm (${nums}). Gợi ý: mỗi ngày con học 5–10 từ và nhờ bố mẹ kiểm tra lại, trước buổi học ôn lại phần trọng tâm.`;
     }
-    return auto || withCount(notesText(n), nums);
+    return auto || withCount(notesText(n, 'vocab'), nums);
   }
   function secBtvn(dg, n) {
     const b = dg.btvn;
@@ -1374,7 +1425,7 @@
       else if (r >= 0.6) auto = `Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`;
       else auto = `Con còn nhiều buổi chưa làm bài tập về nhà (mới hoàn thành ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`;
     }
-    return auto || withCount(notesText(n), b.total ? `${b.ok}/${b.total} buổi` : '');
+    return auto || withCount(notesText(n, 'btvn'), b.total ? `${b.ok}/${b.total} buổi` : '');
   }
   function secSkills(st, ids, n) {
     if (n.strong.length || n.weak.length) return notesText(n);
@@ -1423,7 +1474,7 @@
     return (rv.items[sid] && rv.items[sid][stId]) || {};
   }
   /** Các ý cô ghi mà bản sửa tay được viết dựa trên */
-  function basisOf(it) { return (it.strong || '').trim() + '\u0001' + (it.weak || '').trim(); }
+  function basisOf(it) { return ['skill', 'test', 'strong', 'weak'].map(k => (it[k] || '').trim()).join('\u0001'); }
   /** Bản sửa tay còn dùng được không (chưa có ý mới so với lúc sửa) */
   function hasOverride(it) { return typeof it.text === 'string' && !!it.text && (it.basis === undefined || it.basis === basisOf(it)); }
   function reviewText(st, sid) {
@@ -1453,7 +1504,7 @@
     const shNames = [...new Set(ids.map(diligenceSheet).filter(Boolean).map(m => m.name))].join(' + ') || 'chưa có sheet tháng này';
     h += `<th>Trung bình</th>`;
     ['Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm'].forEach(t => { h += `<th class="stat-h">${t}<div class="muted">${esc(shNames)}</div></th>`; });
-    h += `<th class="rv-col">🌟 Điểm mạnh</th><th class="rv-col">🎯 Điểm cần cải thiện</th></tr></thead><tbody>`;
+    h += `<th class="rv-col">🎧 Kỹ năng Nghe – Nói – Đọc – Viết</th><th class="rv-col">📝 Kỹ năng làm bài</th></tr></thead><tbody>`;
     if (!students.length) h += `<tr><td class="empty" colspan="${9 + nScore}">Lớp chưa có học sinh.</td></tr>`;
     students.forEach((st, i) => {
       const item = reviewItem(st.id, key);
@@ -1468,8 +1519,11 @@
       h += `<td class="score ${avg === null ? '' : avg >= 5 ? 'tgt-hit' : 'tgt-low'}"><b>${avg === null ? '–' : fmt(Math.round(avg * 10) / 10)}</b></td>`;
       const dg = diligenceOf(st.id, key);
       h += `<td class="stat">${pctHTML(dg.btvn)}</td><td class="stat">${pctHTML(dg.tumoi)}</td><td class="stat">${pctHTML(dg.kttt)}</td>`;
-      h += `<td class="rv-cell"><textarea data-rv="strong" rows="2" ${i === 0 ? 'placeholder="VD: nói tự tin; chăm học từ mới"' : ''}>${esc(item.strong || '')}</textarea></td>`;
-      h += `<td class="rv-cell"><textarea data-rv="weak" rows="2" ${i === 0 ? 'placeholder="VD: đọc kỹ đề; lỗi nhỏ khi viết lại câu"' : ''}>${esc(item.weak || '')}</textarea></td></tr>`;
+      const legacy = item.skill === undefined && item.test === undefined;
+      const skillText = legacy ? splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === 'skill').map(x => '- ' + x).join('\n') : (item.skill || '');
+      const testText = legacy ? splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === 'test').map(x => '- ' + x).join('\n') : (item.test || '');
+      h += `<td class="rv-cell"><textarea data-rv="skill" rows="3" ${i === 0 ? 'placeholder="VD: nghe tốt, tuy nhiên nghe điền từ còn sai; nói chưa tự tin"' : ''}>${esc(skillText)}</textarea></td>`;
+      h += `<td class="rv-cell"><textarea data-rv="test" rows="3" ${i === 0 ? 'placeholder="VD: nắm vững ngữ pháp; cần đọc kỹ đề; lỗi nhỏ khi viết lại câu"' : ''}>${esc(testText)}</textarea></td></tr>`;
     });
     h += '</tbody></table>';
     h += `<div class="rv-cards"><h3>💌 Nhận xét gửi phụ huynh – ${esc(label)}</h3>`;
@@ -1836,14 +1890,14 @@
       const ids = reviewMonthIds(), key = reviewMonth();
       const head = ['STT', 'Họ và tên'];
       ids.forEach(sid => reviewScores('', sid).forEach(x => head.push(`${cap(x.label)} (${sessionLabel(ks, sid)})`)));
-      rows.push([...head, 'Trung bình', 'Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm', 'Điểm mạnh', 'Điểm cần cải thiện', 'Nhận xét']);
+      rows.push([...head, 'Trung bình', 'Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm', 'Kỹ năng Nghe – Nói – Đọc – Viết', 'Kỹ năng làm bài', 'Nhận xét']);
       const pct = q => q.total ? `${Math.round(q.ok / q.total * 100)}% (${q.ok}/${q.total})` : '';
       classData(ui.cls).students.forEach((st, i) => {
         const sc = []; ids.forEach(sid => reviewScores(st.id, sid).forEach(x => sc.push(x.value)));
         const it = reviewItem(st.id, key);
         const avg = avgOf(sc.map(v => ({ value: v })));
         const dg = diligenceOf(st.id, key);
-        rows.push([i + 1, st.name, ...sc.map(fmt), avg === null ? '' : fmt(Math.round(avg * 10) / 10), pct(dg.btvn), pct(dg.tumoi), pct(dg.kttt), it.strong || '', it.weak || '', reviewText(st, key)]);
+        rows.push([i + 1, st.name, ...sc.map(fmt), avg === null ? '' : fmt(Math.round(avg * 10) / 10), pct(dg.btvn), pct(dg.tumoi), pct(dg.kttt), it.skill ?? it.strong ?? '', it.test ?? it.weak ?? '', reviewText(st, key)]);
       });
     } else {
       rows.push(['STT / Tuần', 'Ngày', 'Kỹ năng', 'Nội dung bài học', 'Tài liệu', 'Mục tiêu (band)', 'Hoàn thành', 'Ghi chú']);
@@ -2291,6 +2345,12 @@
       const sid = reviewMonth();
       const before = reviewItem(tr.dataset.st, sid);
       const hadEdit = typeof before.text === 'string' && !!before.text;
+      // HS còn ý ghi kiểu cũ (Điểm mạnh / Cần cải thiện): lưu luôn cột còn lại để không mất ý
+      if (before.skill === undefined && before.test === undefined && (before.strong || before.weak)) {
+        const other = t.dataset.rv === 'skill' ? 'test' : 'skill';
+        const ota = tr.querySelector(`textarea[data-rv="${other}"]`);
+        if (ota && ota.value) setReviewField(tr.dataset.st, sid, other, ota.value);
+      }
       setReviewField(tr.dataset.st, sid, t.dataset.rv, t.value);
       // có ý mới → bỏ bản sửa tay cũ, viết lại nhận xét theo ý mới
       if (hadEdit) {
