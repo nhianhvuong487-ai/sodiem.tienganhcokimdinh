@@ -41,6 +41,14 @@
     { key: 'ktdg', label: 'Điểm KT đầu giờ', type: 'score' },
   ];
 
+  // Sheet khảo sát mặc định: theo tháng, mỗi tháng Điểm nghe – Điểm nói – Điểm bài làm
+  const KS_MONTHS = [8, 9, 10, 11, 12];
+  const KS_COLS = [
+    { key: 'nghe', label: 'Điểm nghe', type: 'score', noTarget: true },
+    { key: 'noi', label: 'Điểm nói', type: 'score', noTarget: true },
+    { key: 'bailam', label: 'Điểm bài làm', type: 'score' },
+  ];
+
   // Mỗi buổi một màu (sắc độ HSL)
   const SESSION_HUES = [215, 190, 160, 235, 200, 172, 145, 250, 205, 182, 225, 135];
 
@@ -501,6 +509,12 @@
       if (!sh.totals) sh.totals = {};
       if (!sh.data) sh.data = {};
       if (sheetDef(sid).target && !sh.targets) sh.targets = {};
+      if (sid === 'khaosat' && (!Array.isArray(sh.sessions) || !sh.sessions.length) && (!Array.isArray(sh.cols) || !sh.cols.length)) {
+        // khảo sát chia theo tháng: Điểm nghe – Điểm nói – Điểm bài làm (nhập thẳng điểm /10)
+        sh.sessions = KS_MONTHS.map(m => ({ id: 't' + m, name: 'Tháng ' + m }));
+        sh.cols = KS_COLS.map(c => Object.assign({}, c));
+        KS_MONTHS.forEach(m => { sh.totals['t' + m] = Object.assign({}, ...KS_COLS.map(c => ({ [c.key]: 10 }))); });
+      }
       if (!Array.isArray(sh.sessions)) sh.sessions = Array.from({ length: DEFAULT_SESSIONS }, (_, i) => ({ id: String(i + 1) }));
       if (!Array.isArray(sh.cols)) sh.cols = DEFAULT_COLS.map(c => Object.assign({}, c));
     } else if (!sh.rows) sh.rows = [];
@@ -746,10 +760,10 @@
         </select>`;
     } else if (def.type === 'review') {
       const ks = sheetData(ui.cls, 'khaosat');
-      const cur = reviewMonth();
-      html += `<label class="rv-month">Tháng khảo sát
-          <select id="reviewMonth">${ks.sessions.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(sessionLabel(ks, s.id))}</option>`).join('')}</select>
-        </label>
+      const cur = reviewMonthIds();
+      html += `<span class="rv-month">Nhận xét tháng:
+          ${ks.sessions.map(s => `<label class="rv-m ${cur.includes(s.id) ? 'on' : ''}"><input type="checkbox" data-rvm="${esc(s.id)}" ${cur.includes(s.id) ? 'checked' : ''}>${esc(sessionLabel(ks, s.id))}</label>`).join('')}
+        </span>
         <button class="btn primary" id="copyAllReviews">📋 Sao chép tất cả nhận xét</button>
         <button class="btn" id="regenAllReviews" title="Bỏ các chỗ đã sửa tay, viết lại toàn bộ nhận xét của tháng này">↺ Viết lại tất cả</button>`;
     } else {
@@ -766,7 +780,7 @@
     if (def.type === 'sessions') $('#sessionFilter').value = String(ui.session);
 
     if (def.type === 'review') {
-      $('#hint').innerHTML = `Bảng lấy <b>điểm khảo sát</b> của tháng đã chọn. Cô ghi ngắn ở cột <b>Điểm mạnh</b> / <b>Điểm cần cải thiện</b> (mỗi ý một dòng hoặc cách nhau bằng dấu chấm phẩy, ví dụ: <i>đọc kỹ đề; lỗi nhỏ khi viết lại câu</i>) → nhận xét bên dưới tự viết thành câu và kèm gợi ý. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
+      $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Ý cô ghi được tự xếp vào đúng mục của mẫu nhận xét (từ vựng, BTVN, kỹ năng Nghe – Nói – Đọc – Viết, kỹ năng làm bài). Cô ghi ngắn ở cột <b>Điểm mạnh</b> / <b>Điểm cần cải thiện</b> (mỗi ý một dòng hoặc cách nhau bằng dấu chấm phẩy, ví dụ: <i>đọc kỹ đề; lỗi nhỏ khi viết lại câu</i>) → nhận xét bên dưới tự viết thành câu và kèm gợi ý. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
       return;
     }
     $('#hint').innerHTML = def.type === 'sessions'
@@ -1148,26 +1162,33 @@
   }
 
   // ---------- Nhận xét: lấy điểm khảo sát + tự viết nhận xét ----------
-  function reviewMonth() {
+  /** Các tháng khảo sát đang chọn (chọn được nhiều tháng, VD: tháng 10 + 11) */
+  function reviewMonthIds() {
     const ks = sheetData(ui.cls, 'khaosat');
-    const saved = ui.reviewMonths[ui.cls];
-    if (saved && ks.sessions.some(s => s.id === saved)) return saved;
+    const ids = ks.sessions.map(s => s.id);
+    let saved = ui.reviewMonths[ui.cls];
+    if (typeof saved === 'string') saved = saved.split('+');
+    if (Array.isArray(saved)) {
+      const ok = ids.filter(x => saved.includes(x));
+      if (ok.length) return ok;
+    }
     // mặc định: tháng gần nhất có điểm
     const students = classData(ui.cls).students;
-    for (let i = ks.sessions.length - 1; i >= 0; i--) {
-      const sid = ks.sessions[i].id;
-      if (students.some(st => colsFor(ks, sid).some(c => c.type === 'score' && toTen(getCell(ks, st.id, sid, c.key), getTotal(ks, sid, c.key)) !== null))) return sid;
+    for (let i = ids.length - 1; i >= 0; i--) {
+      const sid = ids[i];
+      if (students.some(st => colsFor(ks, sid).some(c => c.type === 'score' && toTen(getCell(ks, st.id, sid, c.key), getTotal(ks, sid, c.key)) !== null))) return [sid];
     }
-    return ks.sessions.length ? ks.sessions[ks.sessions.length - 1].id : '';
+    return ids.length ? [ids[ids.length - 1]] : [];
   }
-  function shortLabel(label) {
-    let t = String(label || '').replace(/^\s*điểm\s+/i, '').trim().toLowerCase();
-    if (/bài làm/.test(t)) t = 'bài tập';
-    return t;
-  }
+  /** Khoá lưu nhận xét cho lựa chọn tháng hiện tại, VD "t10+t11" */
+  function reviewMonth() { return reviewMonthIds().join('+'); }
+  /** Tên kỹ năng: Nghe / Nói / Bài làm */
+  function shortLabel(label) { return String(label || '').replace(/^\s*điểm\s+/i, '').trim().toLowerCase(); }
+  function skillRank(label) { const t = shortLabel(label); return /nghe/.test(t) ? 0 : /nói/.test(t) ? 1 : /bài làm|bài tập/.test(t) ? 2 : 3; }
+  /** Điểm khảo sát của 1 HS trong 1 tháng, theo thứ tự Nghe – Nói – Bài làm */
   function reviewScores(stId, sid) {
     const ks = sheetData(ui.cls, 'khaosat');
-    return colsFor(ks, sid).filter(c => c.type === 'score').map(c => ({
+    return colsFor(ks, sid).filter(c => c.type === 'score').slice().sort((a, b) => skillRank(a.label) - skillRank(b.label)).map(c => ({
       col: c, label: shortLabel(c.label), value: toTen(getCell(ks, stId, sid, c.key), getTotal(ks, sid, c.key)),
     }));
   }
@@ -1188,6 +1209,7 @@
     [/\bnghe\b/, 'có kỹ năng nghe hiểu tốt'],
     [/đọc/, 'đọc hiểu nhanh, chính xác'],
     [/từ mới|từ vựng/, 'chăm học từ mới, vốn từ vựng phong phú'],
+    [/trọng tâm|học bài/, 'nắm chắc kiến thức trọng tâm'],
     [/btvn|bài tập về nhà|bài về nhà/, 'hoàn thành bài tập về nhà đầy đủ'],
     [/viết/, 'viết câu mạch lạc, diễn đạt rõ ý'],
     [/phát biểu|xây dựng bài|tích cực/, 'tích cực phát biểu xây dựng bài'],
@@ -1206,6 +1228,7 @@
     [/chính tả/, 'chú ý viết đúng chính tả', 'con ghi lại những từ hay sai và tự kiểm tra mỗi ngày.'],
     [/phát âm/, 'luyện phát âm chuẩn hơn', 'mỗi ngày con nghe và nhại theo audio bài học khoảng 10 phút.'],
     [/từ mới|từ vựng/, 'ôn từ vựng đều đặn hơn', 'mỗi ngày con học 5–10 từ bằng flashcard.'],
+    [/trọng tâm|học bài/, 'ôn lại kiến thức trọng tâm kỹ hơn', 'con xem lại phần trọng tâm trong vở trước mỗi buổi học.'],
     [/ngữ pháp|cấu trúc|(^|\s)thì(\s|$)/, 'củng cố thêm kiến thức ngữ pháp', 'con ôn lại công thức và làm thêm 5–10 câu mỗi ngày.'],
     [/tập trung|mất trật tự|nói chuyện|chú ý|mất tập trung/, 'tập trung hơn trong giờ học', 'con ghi chép ý chính khi cô giảng bài.'],
     [/\bnghe\b/, 'luyện thêm kỹ năng nghe', 'mỗi ngày con nghe lại bài trên lớp kèm transcript 10–15 phút.'],
@@ -1241,115 +1264,159 @@
     if (hits.length > 1) hits = hits.filter(h => h !== 'chăm chỉ, chịu khó');
     return hits.length ? hits.join(', ') : clean(it);
   }
-  /** Điểm mạnh: lấy đủ mọi ý, gộp gọn vào tối đa 3 câu */
-  function strongBullets(text, scores, extra) {
-    extra = extra || [];
-    let phrases = [...new Set(splitItems(text).map(strongPhrase))];
-    if (!phrases.length) {
-      const good = scores.filter(x => x.value !== null && x.value >= 8).sort((a, b) => b.value - a.value);
-      const mid = scores.filter(x => x.value !== null && x.value >= 6.5 && x.value < 8);
-      if (good.length) phrases.push('đạt kết quả tốt ở phần ' + joinVi(good.map(x => `${x.label} (${dot(x.value)})`)));
-      else if (mid.length) phrases.push('có nhiều cố gắng ở phần ' + joinVi(mid.map(x => `${x.label} (${dot(x.value)})`)));
-      if (!extra.length) phrases.push('có ý thức học tập tốt và tham gia tích cực các hoạt động trên lớp');
+  /** Một ý cần cải thiện → câu ngắn kèm gợi ý */
+  function weakSentence(it) {
+    const low = it.toLowerCase();
+    const hit = WEAK_LIB.find(([re]) => re.test(low));
+    let sentence;
+    if (wordCount(it) >= 10 || !hit) {
+      const body = clean(it);
+      sentence = /\bcần\b|\bnên\b|\bchưa\b/.test(body) ? 'Con ' + body : 'Con cần ' + body;
+    } else {
+      sentence = 'Con cần ' + hit[1] + contextTail(it);
     }
-    phrases = phrases.concat(extra);
-    // chia đều các ý vào tối đa 3 câu
-    const n = Math.min(3, phrases.length);
-    const groups = Array.from({ length: n }, () => []);
-    phrases.forEach((ph, i) => groups[Math.floor(i * n / phrases.length)].push(ph));
-    const pre = ['Con ', 'Bên cạnh đó, con ', 'Ngoài ra, con '];
-    const joinPh = g => g.length < 2 ? g[0] : g.slice(0, -1).join(', ') + (g.some(x => x.includes(',')) ? ', đồng thời ' : ' và ') + g[g.length - 1];
-    return groups.map((g, i) => `- ${pre[i]}${joinPh(g)}${i === 1 ? ', thật đáng khích lệ' : ''}.`);
+    return `${cap(sentence)}. Gợi ý: ${hit ? hit[2] : DEFAULT_TIP}`;
   }
-  /** Điểm cần cải thiện: mỗi ý cô ghi một câu ngắn kèm gợi ý; lấy đủ mọi ý */
-  function weakBullets(text, scores, extra) {
-    extra = extra || [];
-    const items = splitItems(text);
-    const out = [];
-    items.forEach(it => {
-      const low = it.toLowerCase();
-      const hit = WEAK_LIB.find(([re]) => re.test(low));
-      let sentence;
-      if (wordCount(it) >= 10 || !hit) {
-        const body = clean(it);
-        sentence = /^(cần|nên|chưa|đã)\b|\bcần\b|\bnên\b|\bchưa\b/.test(body) ? 'Con ' + body : 'Con cần ' + body;
-      } else {
-        sentence = 'Con cần ' + hit[1] + contextTail(it);
-      }
-      out.push(`- ${cap(sentence)}. Gợi ý: ${hit ? hit[2] : DEFAULT_TIP}`);
-    });
-    if (!items.length) {
-      scores.filter(x => x.value !== null && x.value < 8).sort((a, b) => a.value - b.value).slice(0, 2).forEach(x => {
-        const key = /nghe/.test(x.label) ? 'nghe' : /nói/.test(x.label) ? 'nói' : 'ngữ pháp';
-        const hit = WEAK_LIB.find(([re]) => re.test(key));
-        out.push(`- Con cần ${hit[1]} (${x.label}: ${dot(x.value)}). Gợi ý: ${hit[2]}`);
-      });
-      if (!out.length && !extra.length) out.push('- Con hãy duy trì phong độ và thử sức với các bài nâng cao hơn. Gợi ý: mỗi tuần con làm thêm một đề nâng cao và tự chấm.');
-    }
-    return out.concat(extra);
+  const joinPh = g => g.length < 2 ? (g[0] || '') : g.slice(0, -1).join(', ') + (g.some(x => x.includes(',')) ? ', đồng thời ' : ' và ') + g[g.length - 1];
+
+  // Ý cô ghi được xếp vào mục tương ứng của mẫu nhận xét
+  const SECTION_OF = [
+    ['btvn', /btvn|bài tập về nhà|bài về nhà|chép phạt/],
+    ['vocab', /từ mới|từ vựng|trọng tâm|học bài/],
+    ['skill', /phát âm|giao tiếp/],
+    ['test', /đề|lỗi|cẩn thận|ẩu|sót|viết lại câu|ngữ pháp|cấu trúc|(^|\s)thì(\s|$)|trình bày|thời gian|làm bài|chính tả/],
+    ['skill', /\bnghe\b|\bnói\b|phát âm|đọc|viết|giao tiếp|tự tin|rụt rè|nhút nhát/],
+  ];
+  function sectionOf(it) { const low = it.toLowerCase(); const f = SECTION_OF.find(([, re]) => re.test(low)); return f ? f[0] : 'test'; }
+  /** Ý cô ghi theo từng mục: {btvn:{strong:[],weak:[]}, vocab, skill, test} */
+  function notesBySection(item) {
+    const out = { btvn: { strong: [], weak: [] }, vocab: { strong: [], weak: [] }, skill: { strong: [], weak: [] }, test: { strong: [], weak: [] } };
+    splitItems(item && item.strong).forEach(it => out[sectionOf(it)].strong.push(it));
+    splitItems(item && item.weak).forEach(it => out[sectionOf(it)].weak.push(it));
+    return out;
+  }
+  /** Câu từ các ý cô ghi trong một mục */
+  function notesText(n) {
+    const parts = [];
+    const ph = [...new Set(n.strong.map(strongPhrase))];
+    if (ph.length) parts.push(`Con ${joinPh(ph)}.`);
+    n.weak.forEach(w => parts.push(weakSentence(w)));
+    return parts.join(' ');
   }
 
-  /** Sheet điểm trên lớp đúng tháng với tháng khảo sát (cùng số tháng). Không có thì để trống. */
+  // ---- Tỷ lệ BTVN / từ mới / trọng tâm của các tháng đang chọn ----
   function monthNo(t) { const m = /tháng\s*(\d+)/i.exec(t || ''); return m ? Number(m[1]) : null; }
+  /** Sheet điểm trên lớp đúng tháng với tháng khảo sát. Không có thì bỏ qua (để trống). */
   function diligenceSheet(sid) {
     const ks = sheetData(ui.cls, 'khaosat');
     const want = monthNo(sessionLabel(ks, sid));
-    const list = scoreSheetsOf(ui.cls);
-    const same = want !== null ? list.find(m => monthNo(m.name) === want) : null;
-    return same || null;
+    return want === null ? null : (scoreSheetsOf(ui.cls).find(m => monthNo(m.name) === want) || null);
   }
-  /** {btvn:{ok,total}, tumoi:{ok,total}, sheet} của một học sinh */
-  function diligenceOf(stId, sid) {
-    const m = diligenceSheet(sid);
-    if (!m) return { sheet: null };
-    const sh = sheetData(ui.cls, m.id);
-    const out = { sheet: m };
-    statColsOf(sh).forEach(x => { out[x.def.key] = statOf(sh, stId, x.def, x.col); });
+  /** Cộng dồn tỷ lệ qua các tháng: {btvn, tumoi, kttt: {ok,total}, sheets:[tên]} */
+  function diligenceOf(stId, key) {
+    const out = { btvn: { ok: 0, total: 0 }, tumoi: { ok: 0, total: 0 }, kttt: { ok: 0, total: 0 }, sheets: [] };
+    String(key).split('+').filter(Boolean).forEach(sid => {
+      const m = diligenceSheet(sid);
+      if (!m) return;
+      out.sheets.push(m.name);
+      const sh = sheetData(ui.cls, m.id);
+      statColsOf(sh).forEach(x => { const r = statOf(sh, stId, x.def, x.col); out[x.def.key].ok += r.ok; out[x.def.key].total += r.total; });
+    });
     return out;
   }
-  const MIN_SESSIONS = 2;   // cần ít nhất 2 buổi có dữ liệu mới nhận xét
-  /** Câu nhận xét về sự chăm chỉ: {strong: [cụm từ], weak: [câu đầy đủ]} */
-  function diligenceNotes(dg, strongText, weakText) {
-    const told = (strongText || '') + ' ' + (weakText || '');
-    const res = { strong: [], weak: [] };
+  const MIN_SESSIONS = 2;   // cần ít nhất 2 buổi / 2 bài có dữ liệu mới đánh giá
+
+  /** Gắn số liệu vào cuối câu đầu: "Con … đầy đủ (2/2 buổi)." */
+  function withCount(text, nums) {
+    if (!text || !nums) return text;
+    const i = text.indexOf('.');
+    return i < 0 ? `${text} (${nums})` : `${text.slice(0, i)} (${nums})${text.slice(i)}`;
+  }
+  // ---- 5 mục của mẫu nhận xét ----
+  function secScores(st, ids) {
+    const ks = sheetData(ui.cls, 'khaosat');
+    const parts = [], all = [], bySkill = {};
+    ids.forEach(sid => {
+      const sc = reviewScores(st.id, sid).filter(x => x.value !== null);
+      if (!sc.length) return;
+      sc.forEach(x => { all.push(x.value); (bySkill[x.label] = bySkill[x.label] || []).push(x.value); });
+      const line = sc.map(x => `${cap(x.label)} ${dot(x.value)}`).join(' – ');
+      parts.push(ids.length > 1 ? `${sessionLabel(ks, sid)}: ${line}` : line);
+    });
+    if (!all.length) return '';
+    const avg = all.reduce((a, b) => a + b, 0) / all.length;
+    const target = num((ks.targets || {})[st.id]);
+    let ev = avg >= 8 ? 'Con đạt kết quả tốt' : avg >= 6.5 ? 'Con đạt kết quả khá' : avg >= 5 ? 'Kết quả của con ở mức trung bình' : 'Kết quả của con chưa đạt yêu cầu';
+    if (target !== null) ev += avg >= target ? `, đã đạt mục tiêu ${dot(target)} điểm` : `, chưa đạt mục tiêu ${dot(target)} điểm`;
+    const skills = Object.entries(bySkill).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]).sort((a, b) => a[1] - b[1]);
+    if (avg < 8 && skills.length > 1 && skills[0][1] < 8) ev += `; con cần cố gắng thêm ở phần ${skills[0][0]}`;
+    return `${parts.join('; ')} (trung bình ${dot1(avg)}). ${ev}.`;
+  }
+  function secVocab(dg, n) {
+    const t = dg.tumoi, k = dg.kttt;
+    const ok = t.ok + k.ok, total = t.total + k.total;
+    const nums = [t.total ? `từ vựng đạt ${t.ok}/${t.total} bài` : '', k.total ? `trọng tâm đạt ${k.ok}/${k.total} bài` : ''].filter(Boolean).join(', ');
+    let auto = '';
+    if (total >= MIN_SESSIONS && !n.strong.length && !n.weak.length) {
+      const r = ok / total;
+      if (r >= 0.8) auto = `Con học bài chăm chỉ, nắm chắc từ vựng và kiến thức trọng tâm (${nums}).`;
+      else if (r >= 0.5) auto = `Con đã có cố gắng (${nums}) nhưng cần ôn luyện thường xuyên hơn. Gợi ý: mỗi ngày con ôn 5–10 từ bằng flashcard và xem lại phần trọng tâm trước buổi học.`;
+      else auto = `Con chưa nắm chắc từ vựng và kiến thức trọng tâm (${nums}). Gợi ý: mỗi ngày con học 5–10 từ và nhờ bố mẹ kiểm tra lại, trước buổi học ôn lại phần trọng tâm.`;
+    }
+    return auto || withCount(notesText(n), nums);
+  }
+  function secBtvn(dg, n) {
     const b = dg.btvn;
-    if (b && b.total >= MIN_SESSIONS && !/btvn|bài tập về nhà|bài về nhà/i.test(told)) {
+    let auto = '';
+    if (b.total >= MIN_SESSIONS && !n.strong.length && !n.weak.length) {
       const r = b.ok / b.total;
-      if (r >= 0.9) res.strong.push(`hoàn thành bài tập về nhà đầy đủ, đều đặn (${b.ok}/${b.total} buổi)`);
-      else if (r >= 0.6) res.weak.push(`- Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`);
-      else res.weak.push(`- Con cần chăm chỉ hơn với bài tập về nhà (mới hoàn thành ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`);
+      if (r >= 0.9) auto = `Con hoàn thành bài tập về nhà đầy đủ, đều đặn (${b.ok}/${b.total} buổi).`;
+      else if (r >= 0.6) auto = `Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`;
+      else auto = `Con còn nhiều buổi chưa làm bài tập về nhà (mới hoàn thành ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`;
     }
-    const v = dg.tumoi;
-    if (v && v.total >= MIN_SESSIONS && !/từ mới|từ vựng/i.test(told)) {
-      const r = v.ok / v.total;
-      if (r >= 0.8) res.strong.push(`chăm học từ mới (đạt ${v.ok}/${v.total} bài kiểm tra từ vựng)`);
-      else if (r >= 0.5) res.weak.push(`- Con đã chăm học từ mới nhưng cần ôn luyện thường xuyên hơn (đạt ${v.ok}/${v.total} bài kiểm tra). Gợi ý: mỗi ngày con ôn 5–10 từ bằng flashcard.`);
-      else res.weak.push(`- Con cần dành nhiều thời gian hơn cho việc học từ mới (mới đạt ${v.ok}/${v.total} bài kiểm tra). Gợi ý: mỗi ngày con học 5–10 từ và nhờ bố mẹ kiểm tra lại.`);
-    }
-    return res;
+    return auto || withCount(notesText(n), b.total ? `${b.ok}/${b.total} buổi` : '');
+  }
+  function secSkills(st, ids, n) {
+    if (n.strong.length || n.weak.length) return notesText(n);
+    // chưa ghi gì: dựa vào điểm Nghe / Nói
+    const by = {};
+    ids.forEach(sid => reviewScores(st.id, sid).forEach(x => { if (x.value !== null) (by[x.label] = by[x.label] || []).push(x.value); }));
+    const avg = k => by[k] ? by[k].reduce((a, b) => a + b, 0) / by[k].length : null;
+    const good = [], weak = [];
+    const nghe = avg('nghe'), noi = avg('nói');
+    if (nghe !== null) { if (nghe >= 8) good.push('có kỹ năng nghe hiểu tốt'); else if (nghe < 6.5) weak.push('nghe'); }
+    if (noi !== null) { if (noi >= 8) good.push('tự tin, mạnh dạn khi nói tiếng Anh'); else if (noi < 6.5) weak.push('nói'); }
+    return [good.length ? `Con ${joinPh(good)}.` : '', ...weak.map(w => weakSentence(w))].filter(Boolean).join(' ');
+  }
+  function secTest(st, ids, n) {
+    if (n.strong.length || n.weak.length) return notesText(n);
+    const v = [];
+    ids.forEach(sid => reviewScores(st.id, sid).forEach(x => { if (x.value !== null && /bài làm|bài tập/.test(x.label)) v.push(x.value); }));
+    if (!v.length) return '';
+    const a = v.reduce((x, y) => x + y, 0) / v.length;
+    if (a >= 8) return 'Con làm bài cẩn thận, trình bày rõ ràng.';
+    if (a >= 6.5) return 'Con làm bài khá tốt nhưng cần đọc kỹ đề và kiểm tra lại bài trước khi nộp.';
+    return 'Con cần cẩn thận hơn khi làm bài. Gợi ý: con đọc kỹ đề, gạch chân từ khóa và soát lại đáp án trước khi nộp.';
   }
 
-  /** Mẫu nhận xét gửi phụ huynh */
-  function generateComment(st, sid, item) {
+  /** Mẫu nhận xét gửi phụ huynh (5 mục) */
+  function generateComment(st, key, item) {
     const ks = sheetData(ui.cls, 'khaosat');
-    const lbl = sessionLabel(ks, sid);
-    const month = /^\s*tháng/i.test(lbl) ? lbl.trim().toLowerCase() : 'tháng ' + (new Date().getMonth() + 1);
-    const scores = reviewScores(st.id, sid);
-    const have = scores.filter(x => x.value !== null);
-    const avg = avgOf(scores);
-    const detail = have.map((x, i) => `${i === 0 ? cap(x.label) : x.label}: ${dot(x.value)}`).join(', ');
-    const dn = diligenceNotes(diligenceOf(st.id, sid), item && item.strong, item && item.weak);
-    const lines = [
-      `🌷 Kính gửi bố mẹ nhận xét tình hình học tập môn Tiếng Anh ${month} của ${st.name} như sau:`,
-      avg !== null ? `📊 1. Tổng điểm: ${dot1(avg)} (${detail})` : '📊 1. Tổng điểm: (chưa có điểm khảo sát)',
-      '🌟 2. Điểm mạnh:',
-      ...strongBullets(item && item.strong, scores, dn.strong),
-      '🎯 3. Điểm cần cải thiện:',
-      ...weakBullets(item && item.weak, scores, dn.weak),
-      '💌 Cô giáo mong bố mẹ đồng hành, động viên để con ngày càng tiến bộ.',
-      'Trân trọng!',
-    ];
-    return lines.join('\n');
+    const ids = String(key).split('+').filter(Boolean);
+    const nums = ids.map(sid => monthNo(sessionLabel(ks, sid))).filter(x => x !== null);
+    const months = nums.length ? 'tháng ' + nums.join(' + ') : 'tháng ' + (new Date().getMonth() + 1);
+    const n = notesBySection(item);
+    const dg = diligenceOf(st.id, key);
+    const line = (no, title, text) => `${no}. ${title}: ${text || ''}`.trimEnd();
+    return [
+      `🌟 Kính gửi PH nhận xét môn Tiếng Anh ${months} của con ${st.name}`,
+      line(1, 'Điểm kiểm tra cuối tháng', secScores(st, ids)),
+      line(2, 'Từ vựng và kiến thức trọng tâm', secVocab(dg, n.vocab)),
+      line(3, 'Bài tập về nhà', secBtvn(dg, n.btvn)),
+      line(4, 'Kỹ năng Nghe – Nói – Đọc – Viết', secSkills(st, ids, n.skill)),
+      line(5, 'Kỹ năng làm bài', secTest(st, ids, n.test)),
+      '❤️ Kính mong PH tiếp tục quan tâm, phối hợp cùng cô để giúp con tiến bộ hơn mỗi ngày. Cô cảm ơn sự đồng hành của Quý phụ huynh!',
+    ].join('\n');
   }
   function reviewItem(stId, sid) {
     const rv = sheetData(ui.cls, 'nhanxet');
@@ -1375,39 +1442,46 @@
   function renderReview() {
     const ks = sheetData(ui.cls, 'khaosat');
     const students = classData(ui.cls).students;
-    const sid = reviewMonth();
-    const cols = sid ? colsFor(ks, sid).filter(c => c.type === 'score') : [];
-    const label = sid ? sessionLabel(ks, sid) : '';
+    const ids = reviewMonthIds();
+    const key = reviewMonth();
+    const label = ids.map(sid => sessionLabel(ks, sid)).join(' + ');
+    const groups = ids.map(sid => ({ sid, cols: reviewScores('', sid).map(x => x.col) }));
+    const nScore = groups.reduce((a, g) => a + g.cols.length, 0);
     let h = `<h2 class="print-title">${esc(className(ui.cls))} – Nhận xét ${esc(label)}</h2>`;
     h += `<table class="grid review"><thead><tr><th class="sticky c-stt">STT</th><th class="sticky c-name">Họ và tên</th>`;
-    cols.forEach(c => { h += `<th class="sub">${esc(cap(shortLabel(c.label)))}<div class="muted">${esc(label)}</div></th>`; });
-    const dsh = sid ? diligenceSheet(sid) : null;
-    const dshName = dsh ? dsh.name : 'chưa có sheet tháng này';
-    h += `<th>Tổng điểm</th><th class="stat-h">Làm BTVN<div class="muted">${esc(dshName)}</div></th><th class="stat-h">Đạt từ mới<div class="muted">${esc(dshName)}</div></th><th class="rv-col">🌟 Điểm mạnh</th><th class="rv-col">🎯 Điểm cần cải thiện</th></tr></thead><tbody>`;
-    if (!students.length) h += `<tr><td class="empty" colspan="${7 + cols.length}">Lớp chưa có học sinh.</td></tr>`;
+    groups.forEach(g => g.cols.forEach(c => { h += `<th class="sub">${esc(cap(shortLabel(c.label)))}<div class="muted">${esc(sessionLabel(ks, g.sid))}</div></th>`; }));
+    const shNames = [...new Set(ids.map(diligenceSheet).filter(Boolean).map(m => m.name))].join(' + ') || 'chưa có sheet tháng này';
+    h += `<th>Trung bình</th>`;
+    ['Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm'].forEach(t => { h += `<th class="stat-h">${t}<div class="muted">${esc(shNames)}</div></th>`; });
+    h += `<th class="rv-col">🌟 Điểm mạnh</th><th class="rv-col">🎯 Điểm cần cải thiện</th></tr></thead><tbody>`;
+    if (!students.length) h += `<tr><td class="empty" colspan="${9 + nScore}">Lớp chưa có học sinh.</td></tr>`;
     students.forEach((st, i) => {
-      const item = reviewItem(st.id, sid);
-      const scores = cols.map(c => ({ c, v: toTen(getCell(ks, st.id, sid, c.key), getTotal(ks, sid, c.key)) }));
-      const avg = avgOf(scores.map(x => ({ value: x.v })));
+      const item = reviewItem(st.id, key);
+      const vals = [];
       h += `<tr data-st="${esc(st.id)}"><td class="sticky c-stt">${i + 1}</td><td class="sticky c-name"><span class="rv-name">${esc(st.name)}</span></td>`;
-      scores.forEach(x => { h += `<td class="score ${targetClass(ks, st.id, x.v, x.c)}"><b>${x.v === null ? '–' : fmt(x.v)}</b></td>`; });
+      groups.forEach(g => g.cols.forEach(c => {
+        const v = toTen(getCell(ks, st.id, g.sid, c.key), getTotal(ks, g.sid, c.key));
+        if (v !== null) vals.push(v);
+        h += `<td class="score ${targetClass(ks, st.id, v, c)}"><b>${v === null ? '–' : fmt(v)}</b></td>`;
+      }));
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       h += `<td class="score ${avg === null ? '' : avg >= 5 ? 'tgt-hit' : 'tgt-low'}"><b>${avg === null ? '–' : fmt(Math.round(avg * 10) / 10)}</b></td>`;
-      const dg = diligenceOf(st.id, sid);
-      h += `<td class="stat">${pctHTML(dg.btvn || { ok: 0, total: 0 })}</td><td class="stat">${pctHTML(dg.tumoi || { ok: 0, total: 0 })}</td>`;
+      const dg = diligenceOf(st.id, key);
+      h += `<td class="stat">${pctHTML(dg.btvn)}</td><td class="stat">${pctHTML(dg.tumoi)}</td><td class="stat">${pctHTML(dg.kttt)}</td>`;
       h += `<td class="rv-cell"><textarea data-rv="strong" rows="2" ${i === 0 ? 'placeholder="VD: nói tự tin; chăm học từ mới"' : ''}>${esc(item.strong || '')}</textarea></td>`;
       h += `<td class="rv-cell"><textarea data-rv="weak" rows="2" ${i === 0 ? 'placeholder="VD: đọc kỹ đề; lỗi nhỏ khi viết lại câu"' : ''}>${esc(item.weak || '')}</textarea></td></tr>`;
     });
     h += '</tbody></table>';
     h += `<div class="rv-cards"><h3>💌 Nhận xét gửi phụ huynh – ${esc(label)}</h3>`;
     students.forEach(st => {
-      const it = reviewItem(st.id, sid);
+      const it = reviewItem(st.id, key);
       const edited = hasOverride(it);
       h += `<div class="rv-card" data-card="${esc(st.id)}"><div class="rv-head"><b>${esc(st.name)}</b>
         <span class="rv-flag" ${edited ? '' : 'hidden'}>✏️ đã sửa tay</span>
         <span class="spacer"></span>
         <button class="btn" data-rvregen="${esc(st.id)}" ${edited ? '' : 'hidden'} title="Bỏ chỗ sửa tay, viết lại theo điểm mạnh / cần cải thiện">↺ Viết lại</button>
         <button class="btn primary" data-rvcopy="${esc(st.id)}">📋 Sao chép</button></div>
-        <textarea data-rvtext="${esc(st.id)}" rows="12">${esc(reviewText(st, sid))}</textarea></div>`;
+        <textarea data-rvtext="${esc(st.id)}" rows="8">${esc(reviewText(st, key))}</textarea></div>`;
     });
     h += '</div>';
     $('#content').innerHTML = h;
@@ -1759,14 +1833,17 @@
       });
     } else if (def.type === 'review') {
       const ks = sheetData(ui.cls, 'khaosat');
-      const sid = reviewMonth();
-      const cols = colsFor(ks, sid).filter(c => c.type === 'score');
-      rows.push(['STT', 'Họ và tên', ...cols.map(c => cap(shortLabel(c.label))), 'Tổng điểm', 'Điểm mạnh', 'Điểm cần cải thiện', 'Nhận xét']);
+      const ids = reviewMonthIds(), key = reviewMonth();
+      const head = ['STT', 'Họ và tên'];
+      ids.forEach(sid => reviewScores('', sid).forEach(x => head.push(`${cap(x.label)} (${sessionLabel(ks, sid)})`)));
+      rows.push([...head, 'Trung bình', 'Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm', 'Điểm mạnh', 'Điểm cần cải thiện', 'Nhận xét']);
+      const pct = q => q.total ? `${Math.round(q.ok / q.total * 100)}% (${q.ok}/${q.total})` : '';
       classData(ui.cls).students.forEach((st, i) => {
-        const sc = cols.map(c => toTen(getCell(ks, st.id, sid, c.key), getTotal(ks, sid, c.key)));
-        const it = reviewItem(st.id, sid);
+        const sc = []; ids.forEach(sid => reviewScores(st.id, sid).forEach(x => sc.push(x.value)));
+        const it = reviewItem(st.id, key);
         const avg = avgOf(sc.map(v => ({ value: v })));
-        rows.push([i + 1, st.name, ...sc.map(fmt), avg === null ? '' : fmt(Math.round(avg * 10) / 10), it.strong || '', it.weak || '', reviewText(st, sid)]);
+        const dg = diligenceOf(st.id, key);
+        rows.push([i + 1, st.name, ...sc.map(fmt), avg === null ? '' : fmt(Math.round(avg * 10) / 10), pct(dg.btvn), pct(dg.tumoi), pct(dg.kttt), it.strong || '', it.weak || '', reviewText(st, key)]);
       });
     } else {
       rows.push(['STT / Tuần', 'Ngày', 'Kỹ năng', 'Nội dung bài học', 'Tài liệu', 'Mục tiêu (band)', 'Hoàn thành', 'Ghi chú']);
@@ -1774,7 +1851,7 @@
     }
     // Dấu ; để Excel (cài đặt Việt Nam, dấu phẩy thập phân) mở đúng cột
     const csv = '﻿' + 'sep=;\n' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
-    download(`${className(ui.cls)} - ${sheetTitle(ui.cls, ui.sheet)}${def.type === 'review' ? ' ' + sessionLabel(sheetData(ui.cls, 'khaosat'), reviewMonth()) : ''}.csv`, csv, 'text/csv;charset=utf-8');
+    download(`${className(ui.cls)} - ${sheetTitle(ui.cls, ui.sheet)}${def.type === 'review' ? ' ' + reviewMonthIds().map(sid => sessionLabel(sheetData(ui.cls, 'khaosat'), sid)).join(' + ') : ''}.csv`, csv, 'text/csv;charset=utf-8');
   }
 
   function backupText() { saveNow(); return JSON.stringify(state); }
@@ -2158,7 +2235,11 @@
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'sessionFilter') { ui.session = t.value; saveUI(); renderContent(); return; }
-    if (t.id === 'reviewMonth') { ui.reviewMonths[ui.cls] = t.value; saveUI(); renderContent(); return; }
+    if (t.dataset.rvm) {
+      const sel = [...document.querySelectorAll('#toolbar [data-rvm]:checked')].map(x => x.dataset.rvm);
+      if (!sel.length) { t.checked = true; toast('Cần chọn ít nhất một tháng'); return; }
+      ui.reviewMonths[ui.cls] = sel; saveUI(); renderToolbar(); renderContent(); return;
+    }
     if (t.dataset.sdate) {
       const sh = sheetData(ui.cls, ui.sheet);
       const ses = sh.sessions.find(x => x.id === t.dataset.sdate);
