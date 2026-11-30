@@ -624,10 +624,15 @@
   /** Màu ô điểm.
    *  Sheet có điểm mục tiêu (khảo sát): ≥ mục tiêu xanh, < 5 đỏ, còn lại giữ nguyên.
    *  Sheet khác: ≥ 5 xanh, < 5 đỏ. */
-  function targetClass(sh, stId, score, col) {
+  /** Mục tiêu áp dụng cho 1 tháng: tháng đã đạt mục tiêu cũ thì giữ mục tiêu lúc đó */
+  function targetFor(sh, stId, sid) {
+    const locked = sid && sh.targetAt && sh.targetAt[stId] ? num(sh.targetAt[stId][sid]) : null;
+    return locked !== null ? locked : num((sh.targets || {})[stId]);
+  }
+  function targetClass(sh, stId, score, col, sid) {
     if (score === null || score === undefined) return '';
     if (!sh.targets) return score >= 5 ? 'tgt-hit' : 'tgt-low';
-    const tg = num(sh.targets[stId]);
+    const tg = targetFor(sh, stId, sid);
     if (tg !== null && score >= tg && !(col && col.noTarget)) return 'tgt-hit';
     if (score < 5) return 'tgt-low';
     return '';
@@ -822,7 +827,7 @@
     const t = getTotal(sh, sid, c.key);
     const over = num(v) !== null && num(t) !== null && num(v) > num(t);
     const noTotal = num(v) !== null && (num(t) === null || num(t) <= 0);
-    const tc = targetClass(sh, stId, toTen(v, t), c);
+    const tc = targetClass(sh, stId, toTen(v, t), c, sid);
     return `<td class="score ${extraCls} ${tc}" ${style}><input type="text" inputmode="decimal" class="score-in ${over ? 'over' : ''} ${noTotal ? 'nototal' : ''}" data-cell="${ref}" data-kind="score" value="${esc(scoreDisplay(v, t))}" placeholder="–" title="${esc(scoreTitle(v, t, c.label + ' – ' + sessionLabel(sh, sid)))}"></td>`;
   }
 
@@ -1017,7 +1022,7 @@
     input.classList.toggle('nototal', num(v) !== null && (num(t) === null || num(t) <= 0));
     const td = input.closest('td');
     td.classList.remove('tgt-hit', 'tgt-low');
-    const tc = targetClass(sh, tr.dataset.st, toTen(v, t), col);
+    const tc = targetClass(sh, tr.dataset.st, toTen(v, t), col, sid);
     if (tc) td.classList.add(tc);
   }
 
@@ -1513,7 +1518,7 @@
       groups.forEach(g => g.cols.forEach(c => {
         const v = toTen(getCell(ks, st.id, g.sid, c.key), getTotal(ks, g.sid, c.key));
         if (v !== null) vals.push(v);
-        h += `<td class="score ${targetClass(ks, st.id, v, c)}"><b>${v === null ? '–' : fmt(v)}</b></td>`;
+        h += `<td class="score ${targetClass(ks, st.id, v, c, g.sid)}"><b>${v === null ? '–' : fmt(v)}</b></td>`;
       }));
       const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       h += `<td class="score ${avg === null ? '' : avg >= 5 ? 'tgt-hit' : 'tgt-low'}"><b>${avg === null ? '–' : fmt(Math.round(avg * 10) / 10)}</b></td>`;
@@ -1699,11 +1704,11 @@
     if (!st) return;
     if (!confirm(`Xoá học sinh “${st.name}” và toàn bộ điểm của em ở tất cả các sheet?`)) return;
     c.students = c.students.filter(s => s.id !== id);
-    Object.values(c.sheets).forEach(sh => { if (sh.data) delete sh.data[id]; if (sh.targets) delete sh.targets[id]; });
+    Object.values(c.sheets).forEach(sh => { if (sh.data) delete sh.data[id]; if (sh.targets) delete sh.targets[id]; if (sh.targetAt) delete sh.targetAt[id]; });
     sync(COL_CLASSES, ui.cls, ['students', id], undefined);
     sheetsOf(ui.cls).filter(d => d.type === 'sessions').forEach(d => {
       sync(COL_SHEETS, sheetDocId(ui.cls, d.id), ['data', id], undefined);
-      if (d.target) sync(COL_SHEETS, sheetDocId(ui.cls, d.id), ['targets', id], undefined);
+      if (d.target) { sync(COL_SHEETS, sheetDocId(ui.cls, d.id), ['targets', id], undefined); sync(COL_SHEETS, sheetDocId(ui.cls, d.id), ['targetAt', id], undefined); }
     });
     save();
     renderContent();
@@ -2078,6 +2083,7 @@
     const t = e.target;
     // chuyển sang ô khác: chốt bước hoàn tác của ô trước
     if (t.closest && t.closest('#content')) commitUndo();
+    if (t.dataset && t.dataset.target !== undefined) t.dataset.orig = t.value;
     if (t.dataset && t.dataset.kind === 'score') {
       const tr = t.closest('tr[data-st]');
       const [sid, key] = t.dataset.cell.split('|');
@@ -2313,7 +2319,22 @@
     if (t.dataset.target) {
       const sh = sheetData(ui.cls, ui.sheet);
       const v = num(t.value);
-      if (v === null) delete sh.targets[t.dataset.target]; else sh.targets[t.dataset.target] = v;
+      const stId = t.dataset.target;
+      // Đổi mục tiêu: tháng nào đã đạt mục tiêu cũ (đang bôi xanh) thì giữ mục tiêu cũ cho tháng đó
+      const orig = num(t.dataset.orig);
+      if (orig !== null && v !== orig) {
+        sh.sessions.forEach(ses => {
+          if (sh.targetAt && sh.targetAt[stId] && sh.targetAt[stId][ses.id] !== undefined) return;
+          const hit = colsFor(sh, ses.id).some(c => c.type === 'score' && !c.noTarget &&
+            (toTen(getCell(sh, stId, ses.id, c.key), getTotal(sh, ses.id, c.key)) ?? -1) >= orig);
+          if (!hit) return;
+          if (!sh.targetAt) sh.targetAt = {};
+          if (!sh.targetAt[stId]) sh.targetAt[stId] = {};
+          sh.targetAt[stId][ses.id] = orig;
+          sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['targetAt', stId, ses.id], orig);
+        });
+      }
+      if (v === null) delete sh.targets[stId]; else sh.targets[stId] = v;
       sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['targets', t.dataset.target], v === null ? undefined : v);
       save();
       const tr = t.closest('tr[data-st]');
