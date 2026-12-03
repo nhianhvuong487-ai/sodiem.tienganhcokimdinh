@@ -785,7 +785,7 @@
     if (def.type === 'sessions') $('#sessionFilter').value = String(ui.session);
 
     if (def.type === 'review') {
-      $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Cô ghi ý vào 2 cột <b>Kỹ năng Nghe – Nói – Đọc – Viết</b> và <b>Kỹ năng làm bài</b> (mỗi ý một dòng hoặc cách nhau dấu chấm phẩy), ghi cả điểm tốt lẫn điểm cần cải thiện — web tự tách: <i>tốt, ổn, tiến bộ…</i> là khen; <i>cần, chưa, còn, tuy nhiên…</i> là góp ý (kèm gợi ý). Ý về từ vựng / BTVN tự đưa sang mục 2 / 3. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
+      $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Cô ghi ý vào 2 cột <b>Kỹ năng Nghe – Nói – Đọc – Viết</b> và <b>Kỹ năng làm bài</b> (mỗi ý một dòng hoặc cách nhau dấu chấm phẩy), ghi cả điểm tốt lẫn điểm cần cải thiện — web tự tách: <i>tốt, ổn, tiến bộ…</i> là khen; <i>cần, chưa, còn, tuy nhiên…</i> là góp ý (kèm gợi ý). Ý ở cột nào được đưa xuống đúng mục đó (mục 4 / mục 5); mục 2, 3 lấy theo tỷ lệ đạt từ mới / trọng tâm và làm BTVN. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
       return;
     }
     $('#hint').innerHTML = def.type === 'sessions'
@@ -1330,53 +1330,25 @@
     const o = SECTION_OVERRIDE.find(([, re]) => re.test(it.toLowerCase()));
     return o ? o[0] : legacyCol(it);
   }
-  // Mỗi câu nhận xét được xếp theo NỘI DUNG (không theo cột cô ghi):
-  // nghe / nói / đọc / viết → mục 4 đúng kỹ năng; đọc đề, viết lại câu, ngữ pháp, lỗi… → mục 5
-  const SKILL_GROUPS = [
-    ['nghe', 'Nghe', /nghe(?! giảng)/],
-    ['noi', 'Nói', /nói(?! chuyện)|noí|phát âm|trọng âm|giao tiếp|tự tin|rụt rè|nhút nhát|trôi chảy/],
-    ['doc', 'Đọc', /đọc(?!\s*(kỹ|kĩ)?\s*đề)/],
-    ['viet', 'Viết', /viết(?! lại câu)|chính tả|đoạn văn/],
-  ];
-  const TEST_RE = /viết lại câu|(^|[\s,.;])đề([\s,.;]|$)|đề bài|lỗi|cẩn thận|ẩu|sót|ngữ pháp|cấu trúc|(^|\s)thì(\s|$)|trình bày|thời gian|làm bài/;
-  /** Mục (và kỹ năng) của một câu; null nếu câu không nói rõ */
-  function routeOf(x) {
-    const low = x.toLowerCase();
-    const o = SECTION_OVERRIDE.find(([, re]) => re.test(low));
-    if (o) return { sec: o[0] };
-    let best = null, at = Infinity;
-    SKILL_GROUPS.forEach(([k, , re]) => { const i = low.search(re); if (i >= 0 && i < at) { at = i; best = k; } });
-    if (best) return { sec: 'skill', group: best };
-    if (TEST_RE.test(low)) return { sec: 'test' };
-    return null;
-  }
-  const emptyNotes = () => ({ strong: [], weak: [] });
-  /** Ý cô ghi theo từng mục; mục 4 chia theo kỹ năng: skill.groups.{nghe, noi, doc, viet, chung} */
-  function notesBySection(item) {
-    const out = { btvn: emptyNotes(), vocab: emptyNotes(), test: emptyNotes(),
-      skill: { groups: { nghe: emptyNotes(), noi: emptyNotes(), doc: emptyNotes(), viet: emptyNotes(), chung: emptyNotes() } } };
+  /** Ý cô ghi ở 1 cột ('skill' → mục 4, 'test' → mục 5), giữ nguyên thứ tự.
+   *  Trả về [{text, kind}] — kind 'strong'/'weak' chỉ có với ý ghi kiểu cũ (Điểm mạnh / Cần cải thiện). */
+  function columnNotes(item, col) {
     item = item || {};
-    const push = (x, kind, r, col) => {
-      if (r && r.sec === 'skill') out.skill.groups[r.group][kind].push(x);
-      else if (r) out[r.sec][kind].push(x);
-      else if (col === 'skill') out.skill.groups.chung[kind].push(x);
-      else out.test[kind].push(x);
-    };
-    const add = (it, col, forceKind) => {
-      const c = forceKind ? { strong: forceKind === 'strong' ? [it] : [], weak: forceKind === 'weak' ? [it] : [] } : classify(it);
-      // vế không nói rõ kỹ năng / mục nào (VD "… nhưng cần duy trì đều hơn") đi theo vế trước của cùng câu
-      const whole = routeOf(c.strong[0] || it) || routeOf(it);
-      c.strong.forEach(x => push(x, 'strong', routeOf(x) || whole, col));
-      c.weak.forEach(x => push(x, 'weak', routeOf(x) || whole, col));
-    };
-    if (item.skill !== undefined || item.test !== undefined) {
-      splitItems(item.skill).forEach(it => add(it, 'skill'));
-      splitItems(item.test).forEach(it => add(it, 'test'));
-    } else {
-      splitItems(item.strong).forEach(it => add(it, legacyCol(it), 'strong'));
-      splitItems(item.weak).forEach(it => add(it, legacyCol(it), 'weak'));
-    }
-    return out;
+    if (item.skill !== undefined || item.test !== undefined) return splitItems(item[col]).map(text => ({ text }));
+    return [...splitItems(item.strong).map(text => ({ text, kind: 'strong' })), ...splitItems(item.weak).map(text => ({ text, kind: 'weak' }))]
+      .filter(x => legacyCol(x.text) === col);
+  }
+  /** Một ý cô ghi → câu hoàn chỉnh: phần khen giữ lời cô, phần góp ý kèm gợi ý ngắn */
+  function noteSentence(note, sec) {
+    const c = note.kind ? { strong: note.kind === 'strong' ? [note.text] : [], weak: note.kind === 'weak' ? [note.text] : [] } : classify(note.text);
+    const parts = c.strong.map(x => wordCount(x) < 5 ? `Con ${strongPhrase(x)}.` : strongSentence(x));
+    c.weak.forEach(x => parts.push(weakSentence(x, sec)));
+    return parts.join(' ');
+  }
+  /** Mục 4 / mục 5 từ cột tương ứng: mỗi ý một dòng */
+  function columnText(item, col) {
+    const lines = columnNotes(item, col).map(n => noteSentence(n, col)).filter(Boolean);
+    return lines.length ? '\n' + lines.map(l => '- ' + l).join('\n') : '';
   }
   /** Câu từ các ý cô ghi trong một mục: ý ngắn gộp lại cho gọn, ý dài giữ lời cô */
   function notesText(n, sec) {
@@ -1437,54 +1409,50 @@
     if (avg < 8 && skills.length > 1 && skills[0][1] < 8) ev += `; con cần cố gắng thêm ở phần ${skills[0][0]}`;
     return `${parts.join('; ')} (trung bình ${dot1(avg)}). ${ev}.`;
   }
-  function secVocab(dg, n) {
+  function secVocab(dg) {
     const t = dg.tumoi, k = dg.kttt;
     const ok = t.ok + k.ok, total = t.total + k.total;
     const nums = [t.total ? `từ vựng đạt ${t.ok}/${t.total} bài` : '', k.total ? `trọng tâm đạt ${k.ok}/${k.total} bài` : ''].filter(Boolean).join(', ');
     let auto = '';
-    if (total >= MIN_SESSIONS && !n.strong.length && !n.weak.length) {
+    if (total >= MIN_SESSIONS) {
       const r = ok / total;
       if (r >= 0.8) auto = `Con học bài chăm chỉ, nắm chắc từ vựng và kiến thức trọng tâm (${nums}).`;
       else if (r >= 0.5) auto = `Con đã có cố gắng (${nums}) nhưng cần ôn luyện thường xuyên hơn. Gợi ý: mỗi ngày con ôn 5–10 từ bằng flashcard và xem lại phần trọng tâm trước buổi học.`;
       else auto = `Con chưa nắm chắc từ vựng và kiến thức trọng tâm (${nums}). Gợi ý: mỗi ngày con học 5–10 từ và nhờ bố mẹ kiểm tra lại, trước buổi học ôn lại phần trọng tâm.`;
     }
-    return auto || withCount(notesText(n, 'vocab'), nums);
+    return auto;
   }
-  function secBtvn(dg, n) {
+  function secBtvn(dg) {
     const b = dg.btvn;
     let auto = '';
-    if (b.total >= MIN_SESSIONS && !n.strong.length && !n.weak.length) {
+    if (b.total >= MIN_SESSIONS) {
       const r = b.ok / b.total;
       if (r >= 0.9) auto = `Con hoàn thành bài tập về nhà đầy đủ, đều đặn (${b.ok}/${b.total} buổi).`;
       else if (r >= 0.6) auto = `Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`;
       else auto = `Con còn nhiều buổi chưa làm bài tập về nhà (mới hoàn thành ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`;
     }
-    return auto || withCount(notesText(n, 'btvn'), b.total ? `${b.ok}/${b.total} buổi` : '');
+    return auto;
   }
-  /** Mục 4: mỗi kỹ năng một dòng "- Nghe: …", "- Nói: …", "- Đọc: …", "- Viết: …" */
-  function secSkills(st, ids, sk) {
-    const g = sk.groups;
-    const has = n => n.strong.length || n.weak.length;
-    // điểm khảo sát Nghe / Nói dùng khi cô chưa ghi gì về kỹ năng đó
+  /** Mục 4: ý ở cột "Kỹ năng Nghe – Nói – Đọc – Viết"; để trống thì dựa vào điểm Nghe / Nói */
+  function secSkills(st, ids, item) {
+    const notes = columnText(item, 'skill');
+    if (notes) return notes;
     const by = {};
     ids.forEach(sid => reviewScores(st.id, sid).forEach(x => { if (x.value !== null) (by[x.label] = by[x.label] || []).push(x.value); }));
     const avg = k => by[k] ? by[k].reduce((a, b) => a + b, 0) / by[k].length : null;
-    const anyNotes = SKILL_GROUPS.some(([k]) => has(g[k])) || has(g.chung);
     const lines = [];
-    SKILL_GROUPS.forEach(([k, label]) => {
-      if (has(g[k])) { lines.push(`- ${label}: ${notesText(g[k], 'skill')}`); return; }
-      if (anyNotes) return;                       // cô đã ghi ý: chỉ hiện các kỹ năng cô nhắc tới
-      const v = k === 'nghe' ? avg('nghe') : k === 'noi' ? avg('nói') : null;
+    [['nghe', 'Nghe', 'có kỹ năng nghe hiểu tốt'], ['nói', 'Nói', 'tự tin, mạnh dạn khi nói tiếng Anh']].forEach(([k, label, good]) => {
+      const v = avg(k);
       if (v === null) return;
-      if (v >= 8) lines.push(`- ${label}: Con ${k === 'nghe' ? 'có kỹ năng nghe hiểu tốt' : 'tự tin, mạnh dạn khi nói tiếng Anh'} (${dot(v)} điểm).`);
+      if (v >= 8) lines.push(`- ${label}: Con ${good} (${dot(v)} điểm).`);
       else if (v >= 6.5) lines.push(`- ${label}: Con đạt mức khá (${dot(v)} điểm), cần luyện thêm để tiến bộ hơn.`);
-      else lines.push(`- ${label}: ${weakSentence(k === 'nghe' ? 'nghe' : 'nói')}`);
+      else lines.push(`- ${label}: ${weakSentence(k)}`);
     });
-    if (has(g.chung)) lines.push(`- ${notesText(g.chung, 'skill')}`);
     return lines.length ? '\n' + lines.join('\n') : '';
   }
-  function secTest(st, ids, n) {
-    if (n.strong.length || n.weak.length) return notesText(n);
+  function secTest(st, ids, item) {
+    const notes = columnText(item, 'test');
+    if (notes) return notes;
     const v = [];
     ids.forEach(sid => reviewScores(st.id, sid).forEach(x => { if (x.value !== null && /bài làm|bài tập/.test(x.label)) v.push(x.value); }));
     if (!v.length) return '';
@@ -1500,16 +1468,15 @@
     const ids = String(key).split('+').filter(Boolean);
     const nums = ids.map(sid => monthNo(sessionLabel(ks, sid))).filter(x => x !== null);
     const months = nums.length ? 'tháng ' + nums.join(' + ') : 'tháng ' + (new Date().getMonth() + 1);
-    const n = notesBySection(item);
     const dg = diligenceOf(st.id, key);
     const line = (no, title, text) => `${no}. ${title}: ${text || ''}`.trimEnd();
     return [
       `🌟 Kính gửi PH nhận xét môn Tiếng Anh ${months} của con ${st.name}`,
       line(1, 'Điểm kiểm tra cuối tháng', secScores(st, ids)),
-      line(2, 'Từ vựng và kiến thức trọng tâm', secVocab(dg, n.vocab)),
-      line(3, 'Bài tập về nhà', secBtvn(dg, n.btvn)),
-      line(4, 'Kỹ năng Nghe – Nói – Đọc – Viết', secSkills(st, ids, n.skill)),
-      line(5, 'Kỹ năng làm bài', secTest(st, ids, n.test)),
+      line(2, 'Từ vựng và kiến thức trọng tâm', secVocab(dg)),
+      line(3, 'Bài tập về nhà', secBtvn(dg)),
+      line(4, 'Kỹ năng Nghe – Nói – Đọc – Viết', secSkills(st, ids, item)),
+      line(5, 'Kỹ năng làm bài', secTest(st, ids, item)),
       '❤️ Kính mong PH tiếp tục quan tâm, phối hợp cùng cô để giúp con tiến bộ hơn mỗi ngày. Cô cảm ơn sự đồng hành của Quý phụ huynh!',
     ].join('\n');
   }
