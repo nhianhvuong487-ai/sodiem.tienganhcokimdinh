@@ -1330,22 +1330,51 @@
     const o = SECTION_OVERRIDE.find(([, re]) => re.test(it.toLowerCase()));
     return o ? o[0] : legacyCol(it);
   }
-  /** Ý cô ghi theo từng mục: {btvn, vocab, skill, test} mỗi mục {strong:[], weak:[]} */
+  // Mỗi câu nhận xét được xếp theo NỘI DUNG (không theo cột cô ghi):
+  // nghe / nói / đọc / viết → mục 4 đúng kỹ năng; đọc đề, viết lại câu, ngữ pháp, lỗi… → mục 5
+  const SKILL_GROUPS = [
+    ['nghe', 'Nghe', /nghe(?! giảng)/],
+    ['noi', 'Nói', /nói(?! chuyện)|noí|phát âm|trọng âm|giao tiếp|tự tin|rụt rè|nhút nhát|trôi chảy/],
+    ['doc', 'Đọc', /đọc(?!\s*(kỹ|kĩ)?\s*đề)/],
+    ['viet', 'Viết', /viết(?! lại câu)|chính tả|đoạn văn/],
+  ];
+  const TEST_RE = /viết lại câu|(^|[\s,.;])đề([\s,.;]|$)|đề bài|lỗi|cẩn thận|ẩu|sót|ngữ pháp|cấu trúc|(^|\s)thì(\s|$)|trình bày|thời gian|làm bài/;
+  /** Mục (và kỹ năng) của một câu; null nếu câu không nói rõ */
+  function routeOf(x) {
+    const low = x.toLowerCase();
+    const o = SECTION_OVERRIDE.find(([, re]) => re.test(low));
+    if (o) return { sec: o[0] };
+    let best = null, at = Infinity;
+    SKILL_GROUPS.forEach(([k, , re]) => { const i = low.search(re); if (i >= 0 && i < at) { at = i; best = k; } });
+    if (best) return { sec: 'skill', group: best };
+    if (TEST_RE.test(low)) return { sec: 'test' };
+    return null;
+  }
+  const emptyNotes = () => ({ strong: [], weak: [] });
+  /** Ý cô ghi theo từng mục; mục 4 chia theo kỹ năng: skill.groups.{nghe, noi, doc, viet, chung} */
   function notesBySection(item) {
-    const out = { btvn: { strong: [], weak: [] }, vocab: { strong: [], weak: [] }, skill: { strong: [], weak: [] }, test: { strong: [], weak: [] } };
+    const out = { btvn: emptyNotes(), vocab: emptyNotes(), test: emptyNotes(),
+      skill: { groups: { nghe: emptyNotes(), noi: emptyNotes(), doc: emptyNotes(), viet: emptyNotes(), chung: emptyNotes() } } };
     item = item || {};
-    const ovr = x => { const o = SECTION_OVERRIDE.find(([, re]) => re.test(x.toLowerCase())); return o ? o[0] : null; };
+    const push = (x, kind, r, col) => {
+      if (r && r.sec === 'skill') out.skill.groups[r.group][kind].push(x);
+      else if (r) out[r.sec][kind].push(x);
+      else if (col === 'skill') out.skill.groups.chung[kind].push(x);
+      else out.test[kind].push(x);
+    };
+    const add = (it, col, forceKind) => {
+      const c = forceKind ? { strong: forceKind === 'strong' ? [it] : [], weak: forceKind === 'weak' ? [it] : [] } : classify(it);
+      // vế không nói rõ kỹ năng / mục nào (VD "… nhưng cần duy trì đều hơn") đi theo vế trước của cùng câu
+      const whole = routeOf(c.strong[0] || it) || routeOf(it);
+      c.strong.forEach(x => push(x, 'strong', routeOf(x) || whole, col));
+      c.weak.forEach(x => push(x, 'weak', routeOf(x) || whole, col));
+    };
     if (item.skill !== undefined || item.test !== undefined) {
-      [['skill', item.skill], ['test', item.test]].forEach(([col, text]) => splitItems(text).forEach(it => {
-        const c = classify(it);
-        // vế sau ("… nhưng cần …") ở cùng mục với vế trước nếu bản thân nó không nói rõ mục nào
-        const whole = ovr(c.strong[0] || it) || col;
-        c.strong.forEach(x => out[ovr(x) || whole][ 'strong'].push(x));
-        c.weak.forEach(x => out[ovr(x) || whole].weak.push(x));
-      }));
+      splitItems(item.skill).forEach(it => add(it, 'skill'));
+      splitItems(item.test).forEach(it => add(it, 'test'));
     } else {
-      splitItems(item.strong).forEach(it => out[legacySection(it)].strong.push(it));
-      splitItems(item.weak).forEach(it => out[legacySection(it)].weak.push(it));
+      splitItems(item.strong).forEach(it => add(it, legacyCol(it), 'strong'));
+      splitItems(item.weak).forEach(it => add(it, legacyCol(it), 'weak'));
     }
     return out;
   }
@@ -1432,17 +1461,27 @@
     }
     return auto || withCount(notesText(n, 'btvn'), b.total ? `${b.ok}/${b.total} buổi` : '');
   }
-  function secSkills(st, ids, n) {
-    if (n.strong.length || n.weak.length) return notesText(n);
-    // chưa ghi gì: dựa vào điểm Nghe / Nói
+  /** Mục 4: mỗi kỹ năng một dòng "- Nghe: …", "- Nói: …", "- Đọc: …", "- Viết: …" */
+  function secSkills(st, ids, sk) {
+    const g = sk.groups;
+    const has = n => n.strong.length || n.weak.length;
+    // điểm khảo sát Nghe / Nói dùng khi cô chưa ghi gì về kỹ năng đó
     const by = {};
     ids.forEach(sid => reviewScores(st.id, sid).forEach(x => { if (x.value !== null) (by[x.label] = by[x.label] || []).push(x.value); }));
     const avg = k => by[k] ? by[k].reduce((a, b) => a + b, 0) / by[k].length : null;
-    const good = [], weak = [];
-    const nghe = avg('nghe'), noi = avg('nói');
-    if (nghe !== null) { if (nghe >= 8) good.push('có kỹ năng nghe hiểu tốt'); else if (nghe < 6.5) weak.push('nghe'); }
-    if (noi !== null) { if (noi >= 8) good.push('tự tin, mạnh dạn khi nói tiếng Anh'); else if (noi < 6.5) weak.push('nói'); }
-    return [good.length ? `Con ${joinPh(good)}.` : '', ...weak.map(w => weakSentence(w))].filter(Boolean).join(' ');
+    const anyNotes = SKILL_GROUPS.some(([k]) => has(g[k])) || has(g.chung);
+    const lines = [];
+    SKILL_GROUPS.forEach(([k, label]) => {
+      if (has(g[k])) { lines.push(`- ${label}: ${notesText(g[k], 'skill')}`); return; }
+      if (anyNotes) return;                       // cô đã ghi ý: chỉ hiện các kỹ năng cô nhắc tới
+      const v = k === 'nghe' ? avg('nghe') : k === 'noi' ? avg('nói') : null;
+      if (v === null) return;
+      if (v >= 8) lines.push(`- ${label}: Con ${k === 'nghe' ? 'có kỹ năng nghe hiểu tốt' : 'tự tin, mạnh dạn khi nói tiếng Anh'} (${dot(v)} điểm).`);
+      else if (v >= 6.5) lines.push(`- ${label}: Con đạt mức khá (${dot(v)} điểm), cần luyện thêm để tiến bộ hơn.`);
+      else lines.push(`- ${label}: ${weakSentence(k === 'nghe' ? 'nghe' : 'nói')}`);
+    });
+    if (has(g.chung)) lines.push(`- ${notesText(g.chung, 'skill')}`);
+    return lines.length ? '\n' + lines.join('\n') : '';
   }
   function secTest(st, ids, n) {
     if (n.strong.length || n.weak.length) return notesText(n);
