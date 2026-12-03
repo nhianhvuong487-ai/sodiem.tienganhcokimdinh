@@ -1402,12 +1402,7 @@
     });
     if (!all.length) return '';
     const avg = all.reduce((a, b) => a + b, 0) / all.length;
-    const target = num((ks.targets || {})[st.id]);
-    let ev = avg >= 8 ? 'Con đạt kết quả tốt' : avg >= 6.5 ? 'Con đạt kết quả khá' : avg >= 5 ? 'Kết quả của con ở mức trung bình' : 'Kết quả của con chưa đạt yêu cầu';
-    if (target !== null) ev += avg >= target ? `, đã đạt mục tiêu ${dot(target)} điểm` : `, chưa đạt mục tiêu ${dot(target)} điểm`;
-    const skills = Object.entries(bySkill).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]).sort((a, b) => a[1] - b[1]);
-    if (avg < 8 && skills.length > 1 && skills[0][1] < 8) ev += `; con cần cố gắng thêm ở phần ${skills[0][0]}`;
-    return `${parts.join('; ')} (trung bình ${dot1(avg)}). ${ev}.`;
+    return `${parts.join('; ')} (trung bình ${dot1(avg)}).`;
   }
   function secVocab(dg) {
     const t = dg.tumoi, k = dg.kttt;
