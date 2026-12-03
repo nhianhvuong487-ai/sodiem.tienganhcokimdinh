@@ -1422,16 +1422,14 @@
     }
     return auto;
   }
+  /** Mục 3: luôn có nội dung — theo tỷ lệ làm BTVN (từ 1 buổi được chấm), chưa có dữ liệu thì nhắc chung */
   function secBtvn(dg) {
     const b = dg.btvn;
-    let auto = '';
-    if (b.total >= MIN_SESSIONS) {
-      const r = b.ok / b.total;
-      if (r >= 0.9) auto = `Con hoàn thành bài tập về nhà đầy đủ, đều đặn (${b.ok}/${b.total} buổi).`;
-      else if (r >= 0.6) auto = `Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`;
-      else auto = `Con còn nhiều buổi chưa làm bài tập về nhà (mới hoàn thành ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`;
-    }
-    return auto;
+    if (!b.total) return 'Con cần duy trì làm bài tập về nhà đầy đủ, đều đặn sau mỗi buổi học.';
+    const r = b.ok / b.total;
+    if (r >= 0.9) return `Con hoàn thành bài tập về nhà đầy đủ, đều đặn (${b.ok}/${b.total} buổi).`;
+    if (r >= 0.6) return `Con đã có ý thức làm bài tập về nhà nhưng cần duy trì đều đặn hơn (${b.ok}/${b.total} buổi). Gợi ý: con làm bài ngay trong ngày được giao, bố mẹ nhắc con giúp cô.`;
+    return `Con chưa hoàn thành bài tập về nhà đầy đủ (mới làm ${b.ok}/${b.total} buổi). Gợi ý: con dành một khung giờ cố định mỗi tối để làm bài.`;
   }
   /** Mục 4: ý ở cột "Kỹ năng Nghe – Nói – Đọc – Viết"; để trống thì dựa vào điểm Nghe / Nói */
   function secSkills(st, ids, item) {
