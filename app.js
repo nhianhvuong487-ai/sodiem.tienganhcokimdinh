@@ -94,6 +94,22 @@
   if (!ui.reviewMonths || typeof ui.reviewMonths !== 'object') ui.reviewMonths = {};
   validSheet();
 
+  /** Sheet điểm trên lớp của tháng hiện tại (theo lịch); chưa có thì tháng gần nhất trước đó */
+  function currentMonthSheet(cid) {
+    const now = new Date().getMonth() + 1;
+    const list = scoreSheetsOf(cid).map(m => ({ m, n: monthNo(m.name) }));
+    const same = list.find(x => x.n === now);
+    if (same) return same.m;
+    // tháng gần nhất trước tháng hiện tại (tính vòng năm học: tháng 8 → tháng 7 năm sau)
+    const order = n => (n - 8 + 12) % 12;
+    const before = list.filter(x => x.n !== null && order(x.n) < order(now)).sort((a, b) => order(b.n) - order(a.n));
+    return before.length ? before[0].m : list[list.length - 1].m;
+  }
+  function pickCurrentMonth() {
+    const m = currentMonthSheet(ui.cls);
+    if (m && m.id !== ui.sheet) { ui.sheet = m.id; ui.session = 'all'; saveUI(); }
+  }
+
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
   }
@@ -440,6 +456,8 @@
         all[COL_CLASSES].forEach(d => applyDoc(COL_CLASSES, d.id, d.data));
         if (!CLASSES.some(c => c.id === ui.cls)) { ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls; ui.session = 'all'; }
         all[COL_SHEETS].forEach(d => applyDoc(COL_SHEETS, d.id, d.data));
+        validSheet();
+        if (isClassScore(ui.sheet)) pickCurrentMonth();
         saveNow();
         renderAll();
       }
@@ -742,7 +760,8 @@
     row.innerHTML = '<span class="mt-label">📅 Tháng:</span>' + scoreSheetsOf(ui.cls).map(m => {
       const act = m.id === ui.sheet ? 'active' : '';
       const x = m.id === 'trenlop' ? '' : `<span class="tab-x" data-delmonth="${esc(m.id)}" title="Xoá sheet ${esc(m.name)}">×</span>`;
-      return `<button data-sheet="${esc(m.id)}" class="month-tab ${act}" title="Bấm đúp để đổi tên">${esc(m.name)}${x}</button>`;
+      const now = monthNo(m.name) === new Date().getMonth() + 1;
+      return `<button data-sheet="${esc(m.id)}" class="month-tab ${act} ${now ? 'is-now' : ''}" title="${now ? 'Tháng hiện tại · ' : ''}Bấm đúp để đổi tên">${now ? '📍 ' : ''}${esc(m.name)}${x}</button>`;
     }).join('') + `<button class="add-month" id="addMonth" title="Thêm sheet điểm theo tháng cho ${esc(className(ui.cls))}">+ Thêm tháng</button>`;
   }
 
@@ -1975,7 +1994,7 @@
     if (t.id !== 'undoBtn' && t.id !== 'redoBtn') commitUndo();
     const d = t.dataset;
     if (d.close) { t.closest('dialog').close(); return; }
-    if (d.cls) { ui.cls = d.cls; ui.session = 'all'; validSheet(); saveUI(); renderAll(); return; }
+    if (d.cls) { ui.cls = d.cls; ui.session = 'all'; validSheet(); if (isClassScore(ui.sheet)) pickCurrentMonth(); saveUI(); renderAll(); return; }
     if (d.monrestore) { restoreMonth(d.moncls, d.monrestore); return; }
     if (d.rvcopy) {
       const st = classData(ui.cls).students.find(s => s.id === d.rvcopy);
@@ -1990,7 +2009,11 @@
       return;
     }
     if (d.sheet) {
-      if (d.sheet === 'trenlop' && isClassScore(ui.sheet) && !t.classList.contains('month-tab')) return;
+      if (d.sheet === 'trenlop' && !t.classList.contains('month-tab')) {
+        // tab chính "Điểm trên lớp": mở tháng hiện tại theo lịch
+        if (isClassScore(ui.sheet)) return;
+        ui.sheet = 'trenlop'; pickCurrentMonth(); ui.session = 'all'; saveUI(); renderAll(); return;
+      }
       if (d.sheet === ui.sheet) return;   // đã mở rồi: không vẽ lại (để bấm đúp đổi tên được)
       ui.sheet = d.sheet; ui.session = 'all'; saveUI(); renderAll(); return;
     }
@@ -2441,6 +2464,7 @@
   }
 
   renderFontControls();
+  if (isClassScore(ui.sheet)) pickCurrentMonth();   // mở web: hiện sheet đúng tháng hiện tại
   renderAll();
   baseline = clone(state);
 })();
