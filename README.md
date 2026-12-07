@@ -40,7 +40,7 @@ Bảng kế hoạch học gồm: tuần, ngày, kỹ năng, nội dung bài họ
 ## Dữ liệu
 - Dữ liệu tự lưu trong `localStorage` của trình duyệt, tức là chỉ nằm trên máy và trình duyệt đang dùng.
 - **Sao lưu** tải về file `.json`. **Khôi phục** nạp lại file đó, ví dụ khi chuyển sang máy khác.
-- **Xuất Excel (CSV)** xuất sheet đang xem.
+- **⬇ Xuất Excel** tải file Excel thật (.xlsx) của sheet đang xem – tiếng Việt hiển thị đúng trên Excel Mac / Windows, Numbers, Google Sheets.
 
 ## Dùng chung một bảng điểm (Firebase)
 Khi điền cấu hình Firebase vào `firebase-config.js`, mọi người mở link đều thấy và sửa chung một bảng điểm,
