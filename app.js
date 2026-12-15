@@ -1461,6 +1461,8 @@
   }
   /** Một ý cô ghi → câu hoàn chỉnh: phần khen giữ lời cô, phần góp ý kèm gợi ý ngắn */
   function noteSentence(note, sec) {
+    const fixed = KW_SENT[note.text.toLowerCase()];
+    if (fixed) return fixed;
     const c = note.kind ? { strong: note.kind === 'strong' ? [note.text] : [], weak: note.kind === 'weak' ? [note.text] : [] } : classify(note.text);
     const parts = c.strong.map(x => wordCount(x) < 5 ? `Con ${strongPhrase(x)}.` : strongSentence(x));
     c.weak.forEach(x => parts.push(weakSentence(x, sec)));
@@ -1615,29 +1617,153 @@
     save();
   }
 
-  /** Từ khoá gợi ý cho 2 ô nhận xét ngắn – bấm để thêm / bỏ */
-  const RV_KEYWORDS = {
-    skill: {
-      good: ['nghe hiểu tốt', 'phát âm chuẩn', 'nói tự tin, lưu loát', 'đọc hiểu tốt', 'viết câu mạch lạc', 'vốn từ phong phú', 'có tiến bộ rõ rệt'],
-      bad: ['nghe điền từ còn sai', 'phát âm chưa chuẩn', 'nói chưa tự tin', 'đọc hiểu còn chậm', 'viết còn sai chính tả', 'viết câu còn sai ngữ pháp'],
-    },
-    test: {
-      good: ['làm bài cẩn thận', 'nắm vững ngữ pháp', 'trình bày rõ ràng', 'tập trung trong giờ học', 'tích cực phát biểu', 'làm bài nhanh'],
-      bad: ['cần đọc kỹ đề', 'còn lỗi nhỏ khi viết lại câu', 'ngữ pháp chưa chắc', 'làm bài còn ẩu', 'chưa tập trung trong giờ học', 'chưa hăng hái phát biểu'],
-    },
+  /** Từ khoá gợi ý cho 2 ô nhận xét ngắn – chia nhóm theo kỹ năng / dạng bài.
+   *  Mỗi từ khoá có sẵn câu hoàn chỉnh (và gợi ý cho ý cần cải thiện). */
+  const RV_KW = {
+    skill: [
+      { g: '🎧 Nghe', good: [
+        ['nghe hiểu tốt', 'Con có kỹ năng nghe hiểu tốt, nắm được ý chính của bài nghe.'],
+        ['nghe điền từ chính xác', 'Con nghe điền từ chính xác, bắt được các từ khóa quan trọng.'],
+        ['nghe chọn đáp án tốt', 'Con làm tốt dạng nghe chọn đáp án.'],
+        ['chép nghe đầy đủ', 'Con hoàn thành bài chép nghe đầy đủ, chính xác.'],
+        ['quen tốc độ nói nhanh', 'Con đã quen với tốc độ nói nhanh trong bài nghe.'],
+        ['kỹ năng nghe tiến bộ', 'Kỹ năng nghe của con có tiến bộ rõ rệt so với trước.'],
+      ], bad: [
+        ['nghe điền từ còn sai', 'Con nghe điền từ còn sai một số từ.', 'mỗi ngày con nghe lại bài kèm transcript 10–15 phút, chú ý các từ khóa.'],
+        ['nghe được nhưng viết sai chính tả', 'Con nghe được nhưng còn viết sai chính tả từ.', 'con ghi lại các từ hay sai và luyện viết lại mỗi ngày.'],
+        ['chưa bắt được ý chính', 'Con chưa bắt được ý chính của bài nghe.', 'trước khi nghe con đọc kỹ câu hỏi và đoán trước nội dung.'],
+        ['chưa quen tốc độ nói nhanh', 'Con chưa quen với tốc độ nói nhanh trong bài nghe.', 'mỗi ngày con nghe một video tiếng Anh ngắn, bắt đầu từ tốc độ chậm.'],
+        ['hay chọn nhầm đáp án bẫy', 'Con còn hay chọn nhầm đáp án bẫy khi nghe.', 'con nghe hết câu, chú ý các từ như but, however, actually rồi mới chọn.'],
+        ['chép nghe chưa đầy đủ', 'Con làm bài chép nghe chưa đầy đủ.', 'con nghe từng câu ngắn, dừng lại chép rồi mới nghe tiếp.'],
+        ['mất tập trung khi nghe bài dài', 'Con dễ mất tập trung với các bài nghe dài.', 'con luyện nghe các đoạn 2–3 phút rồi tóm tắt lại ý chính.'],
+      ] },
+      { g: '🗣️ Nói', good: [
+        ['nói tự tin, lưu loát', 'Con tự tin, mạnh dạn và nói khá lưu loát.'],
+        ['phát âm chuẩn', 'Con phát âm chuẩn, rõ ràng.'],
+        ['ngữ điệu tự nhiên', 'Con nói với ngữ điệu tự nhiên, có nhấn nhá.'],
+        ['trả lời đủ ý, có mở rộng', 'Con trả lời câu hỏi đầy đủ ý và biết mở rộng câu trả lời.'],
+        ['dùng từ vựng phong phú khi nói', 'Con dùng từ vựng phong phú khi nói.'],
+        ['hăng hái luyện nói', 'Con hăng hái tham gia các hoạt động luyện nói trên lớp.'],
+      ], bad: [
+        ['nói chưa tự tin', 'Con nói chưa tự tin, còn rụt rè.', 'mỗi ngày con tập nói 3–5 câu về một chủ đề quen thuộc.'],
+        ['phát âm chưa chuẩn', 'Con phát âm một số từ chưa chuẩn.', 'mỗi ngày con nghe và nhại theo audio bài học khoảng 10 phút.'],
+        ['hay quên âm cuối', 'Con còn hay quên phát âm âm cuối (s, ed, t…).', 'con luyện đọc chậm, chú ý bật rõ âm cuối của từ.'],
+        ['đặt sai trọng âm', 'Con còn đặt sai trọng âm ở một số từ.', 'khi học từ mới con tra phiên âm và đánh dấu trọng âm.'],
+        ['trả lời còn quá ngắn', 'Con trả lời còn quá ngắn, chưa mở rộng ý.', 'con tập trả lời theo công thức: câu trả lời – lý do – ví dụ.'],
+        ['nói còn ngập ngừng', 'Con nói còn ngập ngừng, chưa trôi chảy.', 'con chuẩn bị ý trước và tập nói thành tiếng trước gương.'],
+        ['nói còn sai ngữ pháp', 'Con còn mắc lỗi ngữ pháp khi nói.', 'con chú ý thì và cách chia động từ khi nói.'],
+      ] },
+      { g: '📖 Đọc', good: [
+        ['đọc hiểu tốt', 'Con đọc hiểu tốt, nắm được ý chính của đoạn văn.'],
+        ['tìm thông tin nhanh', 'Con tìm thông tin trong bài đọc nhanh và chính xác.'],
+        ['đoán nghĩa từ theo ngữ cảnh tốt', 'Con biết đoán nghĩa từ mới dựa vào ngữ cảnh.'],
+        ['làm tốt câu hỏi suy luận', 'Con làm tốt các câu hỏi suy luận trong bài đọc.'],
+        ['đọc to rõ ràng, lưu loát', 'Con đọc to rõ ràng, lưu loát.'],
+      ], bad: [
+        ['đọc hiểu còn chậm', 'Con đọc hiểu còn chậm.', 'mỗi ngày con đọc một đoạn ngắn và tóm tắt ý chính.'],
+        ['chưa tìm được ý chính', 'Con chưa xác định được ý chính của đoạn văn.', 'con đọc kỹ câu đầu và câu cuối mỗi đoạn để nắm ý chính.'],
+        ['còn dịch từng từ', 'Con còn hay dịch từng từ nên đọc chậm.', 'con tập đọc lướt để hiểu cả câu thay vì dịch từng từ.'],
+        ['vốn từ đọc còn hạn chế', 'Vốn từ của con còn hạn chế nên gặp khó khi đọc hiểu.', 'con ghi lại từ mới trong bài đọc và ôn 5–10 từ mỗi ngày.'],
+        ['còn sai câu hỏi suy luận', 'Con còn sai ở các câu hỏi suy luận.', 'con tìm câu chứa thông tin trong bài và gạch chân bằng chứng cho đáp án.'],
+        ['đọc to còn vấp', 'Con đọc to chưa rõ ràng, còn vấp.', 'mỗi ngày con đọc to một đoạn ngắn khoảng 5 phút.'],
+      ] },
+      { g: '✍️ Viết', good: [
+        ['viết câu mạch lạc', 'Con viết câu mạch lạc, diễn đạt rõ ý.'],
+        ['viết đúng ngữ pháp', 'Con viết câu đúng ngữ pháp.'],
+        ['dùng từ nối tốt', 'Con biết dùng từ nối để liên kết các câu.'],
+        ['bố cục đoạn văn rõ ràng', 'Đoạn văn của con có bố cục rõ ràng.'],
+        ['dùng từ vựng hay khi viết', 'Con biết dùng nhiều từ vựng hay khi viết.'],
+        ['chữ viết sạch đẹp', 'Chữ viết của con sạch đẹp, trình bày gọn gàng.'],
+      ], bad: [
+        ['viết còn sai chính tả', 'Con viết còn sai chính tả một số từ.', 'con ghi lại những từ hay sai và tự kiểm tra mỗi ngày.'],
+        ['viết câu còn sai ngữ pháp', 'Câu con viết còn sai ngữ pháp.', 'con ôn lại công thức và làm thêm 5–10 câu mỗi ngày.'],
+        ['chia động từ còn sai', 'Con còn chia sai động từ khi viết.', 'con xác định chủ ngữ và thì của câu trước khi chia động từ.'],
+        ['thiếu từ nối, câu rời rạc', 'Bài viết của con còn thiếu từ nối, các câu còn rời rạc.', 'con học và áp dụng các từ nối như first, then, because, however.'],
+        ['ý còn ít, chưa phát triển', 'Bài viết của con còn ít ý, chưa phát triển ý.', 'trước khi viết con lập dàn ý 3 ý chính kèm ví dụ.'],
+        ['câu văn còn đơn giản', 'Con viết câu còn đơn giản, hay lặp cấu trúc.', 'con tập dùng câu ghép và các cấu trúc đã học.'],
+        ['chữ viết còn cẩu thả', 'Chữ viết của con còn cẩu thả, khó đọc.', 'con viết chậm lại và trình bày cẩn thận hơn.'],
+      ] },
+    ],
+    test: [
+      { g: '🔎 Đọc đề & cẩn thận', good: [
+        ['làm bài cẩn thận', 'Con làm bài cẩn thận, ít sai sót.'],
+        ['đọc kỹ đề', 'Con có thói quen đọc kỹ đề trước khi làm bài.'],
+        ['biết soát lại bài', 'Con biết soát lại bài trước khi nộp.'],
+        ['trình bày rõ ràng', 'Con trình bày bài rõ ràng, sạch đẹp.'],
+      ], bad: [
+        ['cần đọc kỹ đề', 'Con cần đọc kỹ đề bài trước khi làm.', 'con gạch chân từ khóa trong đề rồi đối chiếu lại đáp án.'],
+        ['làm bài còn ẩu', 'Con làm bài còn ẩu, hay sai những lỗi không đáng có.', 'con đọc lại bài một lượt trước khi nộp.'],
+        ['còn lỗi sai nhỏ', 'Con còn mắc một số lỗi sai nhỏ.', 'con đọc lại bài một lượt trước khi nộp.'],
+        ['còn bỏ sót câu', 'Con còn bỏ sót câu khi làm bài.', 'làm xong con đếm lại số câu và kiểm tra đã đủ đáp án chưa.'],
+        ['chưa soát lại bài', 'Con chưa có thói quen soát lại bài.', 'con dành 3–5 phút cuối giờ để kiểm tra lại bài.'],
+      ] },
+      { g: '📐 Ngữ pháp', good: [
+        ['nắm vững ngữ pháp', 'Con nắm vững kiến thức ngữ pháp.'],
+        ['chia thì chính xác', 'Con chia thì của động từ chính xác.'],
+        ['làm tốt viết lại câu', 'Con làm tốt dạng bài viết lại câu.'],
+        ['làm tốt từ loại (word form)', 'Con làm tốt dạng bài từ loại (word form).'],
+      ], bad: [
+        ['ngữ pháp chưa chắc', 'Kiến thức ngữ pháp của con chưa chắc.', 'con ôn lại công thức và làm thêm 5–10 câu mỗi ngày.'],
+        ['còn nhầm lẫn các thì', 'Con còn nhầm lẫn giữa các thì.', 'con lập bảng dấu hiệu nhận biết các thì và ôn lại mỗi tuần.'],
+        ['còn lỗi nhỏ khi viết lại câu', 'Con còn mắc lỗi nhỏ khi làm dạng viết lại câu.', 'mỗi ngày con làm 5 câu theo các cấu trúc đã học.'],
+        ['còn sai từ loại (word form)', 'Con còn sai ở dạng bài từ loại (word form).', 'con ôn đuôi danh từ, tính từ, trạng từ và xác định vị trí của từ trong câu.'],
+        ['còn sai giới từ', 'Con còn hay sai giới từ.', 'con học giới từ theo cụm, ví dụ interested in, good at.'],
+        ['chưa vững câu bị động, câu điều kiện', 'Con chưa vững câu bị động và câu điều kiện.', 'con ôn lại công thức và làm thêm bài tập cho từng dạng.'],
+      ] },
+      { g: '🧩 Dạng bài', good: [
+        ['làm tốt trắc nghiệm', 'Con làm tốt phần trắc nghiệm.'],
+        ['làm tốt phát âm, trọng âm', 'Con làm tốt phần phát âm và trọng âm.'],
+        ['làm tốt đọc điền từ', 'Con làm tốt dạng bài đọc điền từ.'],
+        ['làm tốt sắp xếp câu', 'Con làm tốt dạng bài sắp xếp câu.'],
+        ['làm tốt viết đoạn văn', 'Con làm tốt phần viết đoạn văn.'],
+      ], bad: [
+        ['còn sai phát âm, trọng âm', 'Con còn sai ở phần phát âm và trọng âm.', 'khi học từ mới con chú ý phiên âm và đánh dấu trọng âm.'],
+        ['còn yếu đọc điền từ', 'Con còn yếu dạng bài đọc điền từ.', 'con đọc cả câu, xác định loại từ cần điền rồi mới chọn đáp án.'],
+        ['còn yếu sắp xếp câu', 'Con còn gặp khó ở dạng bài sắp xếp câu.', 'con tìm chủ ngữ – động từ trước rồi ghép các thành phần còn lại.'],
+        ['còn yếu tìm lỗi sai', 'Con còn yếu dạng bài tìm lỗi sai.', 'con kiểm tra lần lượt thì, chủ ngữ – động từ, giới từ và từ loại.'],
+        ['còn mất điểm viết đoạn văn', 'Phần viết đoạn văn của con còn mất điểm.', 'con lập dàn ý trước khi viết và soát lỗi ngữ pháp sau khi viết.'],
+      ] },
+      { g: '⏱️ Thời gian & thái độ', good: [
+        ['làm bài nhanh, đúng giờ', 'Con làm bài nhanh, hoàn thành đúng thời gian.'],
+        ['tập trung trong giờ học', 'Con tập trung, chú ý nghe giảng.'],
+        ['tích cực phát biểu', 'Con tích cực phát biểu xây dựng bài.'],
+        ['chăm chỉ, chịu khó', 'Con chăm chỉ, chịu khó trong học tập.'],
+        ['có tiến bộ rõ rệt', 'Con có tiến bộ rõ rệt so với trước.'],
+      ], bad: [
+        ['làm bài còn chậm', 'Con làm bài còn chậm, chưa kịp thời gian.', 'con làm câu dễ trước, câu khó để sau và luyện làm đề có bấm giờ.'],
+        ['chưa tập trung trong giờ học', 'Con chưa tập trung trong giờ học.', 'con ghi chép ý chính khi cô giảng bài.'],
+        ['chưa hăng hái phát biểu', 'Con chưa hăng hái phát biểu xây dựng bài.', 'mỗi buổi con đặt mục tiêu giơ tay phát biểu ít nhất 2 lần.'],
+        ['còn nói chuyện riêng', 'Con còn hay nói chuyện riêng trong giờ học.', 'con ngồi ngay ngắn và tập trung vào bài giảng của cô.'],
+        ['dễ bỏ cuộc với câu khó', 'Con còn dễ bỏ cuộc khi gặp câu khó.', 'con thử loại trừ các đáp án sai và không bỏ trống câu nào.'],
+      ] },
+    ],
   };
+  /** từ khoá (chữ thường) → câu hoàn chỉnh */
+  const KW_SENT = {};
+  Object.values(RV_KW).forEach(groups => groups.forEach(g => {
+    g.good.forEach(([k, sen]) => { KW_SENT[k.toLowerCase()] = sen; });
+    g.bad.forEach(([k, sen, tip]) => { KW_SENT[k.toLowerCase()] = `${sen} Gợi ý: ${tip}`; });
+  }));
+  const kwTab = {};   // nhóm từ khoá đang mở của từng thẻ: "stId|col" → số thứ tự nhóm
   function legacyText(item, col) {
     return splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === col).map(x => '- ' + x).join('\n');
   }
   function noteValue(item, col) {
     return item.skill === undefined && item.test === undefined ? legacyText(item, col) : (item[col] || '');
   }
-  function kwChipsHTML(col, value) {
+  function kwChipsHTML(col, value, stId) {
     const have = new Set(splitItems(value).map(x => x.toLowerCase()));
+    const groups = RV_KW[col];
+    const cur = Math.min(kwTab[stId + '|' + col] || 0, groups.length - 1);
+    const tabs = groups.map((g, i) => {
+      const n = [...g.good, ...g.bad].filter(([k]) => have.has(k.toLowerCase())).length;
+      return `<button type="button" class="kw-tab ${i === cur ? 'on' : ''}" data-kwtab="${i}" data-kwcol="${col}">${esc(g.g)}${n ? `<span class="kw-n">${n}</span>` : ''}</button>`;
+    }).join('');
+    const g = groups[cur];
     const chip = (k, cls) => `<button type="button" class="kw ${cls} ${have.has(k.toLowerCase()) ? 'on' : ''}" data-kw="${esc(k)}" data-kwcol="${col}">${cls === 'good' ? '＋' : '△'} ${esc(k)}</button>`;
-    const g = RV_KEYWORDS[col];
-    return `<div class="kw-row"><span class="kw-lbl">👍</span>${g.good.map(k => chip(k, 'good')).join('')}</div>
-      <div class="kw-row"><span class="kw-lbl">💡</span>${g.bad.map(k => chip(k, 'bad')).join('')}</div>`;
+    return `<div class="kw-tabs">${tabs}</div>
+      <div class="kw-row"><span class="kw-lbl" title="Điểm tốt">👍</span>${g.good.map(([k]) => chip(k, 'good')).join('')}</div>
+      <div class="kw-row"><span class="kw-lbl" title="Cần cải thiện">💡</span>${g.bad.map(([k]) => chip(k, 'bad')).join('')}</div>`;
   }
 
   function renderReview() {
@@ -1678,10 +1804,10 @@
         <div class="rv-stats">${stat('Làm BTVN', dg.btvn)}${stat('Đạt từ mới', dg.tumoi)}${stat('Đạt trọng tâm', dg.kttt)}</div>
         <div class="rv-note"><div class="rv-note-h">🎧 Kỹ năng Nghe – Nói – Đọc – Viết</div>
           <textarea data-rv="skill" rows="2" placeholder="Ghi ngắn hoặc bấm từ khoá bên dưới…">${esc(skillText)}</textarea>
-          <div class="kw-box" data-kwbox="skill">${kwChipsHTML('skill', skillText)}</div></div>
+          <div class="kw-box" data-kwbox="skill">${kwChipsHTML('skill', skillText, st.id)}</div></div>
         <div class="rv-note"><div class="rv-note-h">📝 Kỹ năng làm bài</div>
           <textarea data-rv="test" rows="2" placeholder="Ghi ngắn hoặc bấm từ khoá bên dưới…">${esc(testText)}</textarea>
-          <div class="kw-box" data-kwbox="test">${kwChipsHTML('test', testText)}</div></div>
+          <div class="kw-box" data-kwbox="test">${kwChipsHTML('test', testText, st.id)}</div></div>
         <div class="rv-full"><div class="rv-full-h"><span>✨ Nhận xét hoàn chỉnh</span><span class="spacer"></span>
           <button class="btn" data-rvregen="${esc(st.id)}" ${edited ? '' : 'hidden'} title="Bỏ chỗ sửa tay, viết lại theo các ý ngắn">↺ Viết lại</button>
           <button class="btn primary" data-rvcopy="${esc(st.id)}">📋 Sao chép</button></div>
@@ -1713,7 +1839,7 @@
       toast(`↻ Nhận xét của ${st ? st.name : 'học sinh'} đã được viết lại theo ý mới`);
     }
     const box = card.querySelector(`[data-kwbox="${col}"]`);
-    if (box) box.innerHTML = kwChipsHTML(col, value);
+    if (box) box.innerHTML = kwChipsHTML(col, value, stId);
     refreshCard(stId);
   }
   /** Bấm từ khoá: có rồi thì bỏ, chưa có thì thêm thành 1 dòng mới */
@@ -2245,6 +2371,14 @@ ${sheet}</worksheet>`;
     }
     const pg = e.target.closest('[data-pg]');
     if (pg) { shiftWindow(Number(pg.dataset.pg)); return; }
+    const kt = e.target.closest && e.target.closest('[data-kwtab]');
+    if (kt) {
+      e.preventDefault();
+      const card = kt.closest('[data-card]'), col = kt.dataset.kwcol;
+      kwTab[card.dataset.st + '|' + col] = Number(kt.dataset.kwtab);
+      card.querySelector(`[data-kwbox="${col}"]`).innerHTML = kwChipsHTML(col, card.querySelector(`textarea[data-rv="${col}"]`).value, card.dataset.st);
+      return;
+    }
     const kwb = e.target.closest && e.target.closest('[data-kw]');
     if (kwb) { e.preventDefault(); toggleKeyword(kwb); return; }
     const rm = e.target.closest && e.target.closest('[data-renmonth]');

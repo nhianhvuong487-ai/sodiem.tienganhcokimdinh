@@ -724,3 +724,9 @@ main { padding: 0 22px 40px; }
   .rv-cards { display: block; padding: 0; }
   .rv-card { break-inside: avoid; margin-bottom: 10px; box-shadow: none; }
 }
+.kw-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; border-bottom: 1px solid #eef2f7; padding-bottom: 5px; }
+.kw-tab { border: 0; background: transparent; font: inherit; font-size: .8em; padding: .25em .6em; border-radius: 8px; cursor: pointer; color: #475569; display: inline-flex; align-items: center; gap: 4px; }
+.kw-tab:hover { background: #eef4ff; }
+.kw-tab.on { background: #2563eb; color: #fff; font-weight: 600; }
+.kw-n { background: #f59e0b; color: #fff; border-radius: 999px; font-size: .8em; min-width: 1.4em; padding: 0 .35em; text-align: center; }
+.kw-tab.on .kw-n { background: #fff; color: #2563eb; }
