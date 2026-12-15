@@ -1189,7 +1189,7 @@
     let keep = null;
     if (a && $('#content').contains(a)) {
       const attr = FOCUS_ATTRS.find(x => a.hasAttribute(x));
-      const tr = a.closest('tr');
+      const tr = a.closest('tr') || a.closest('[data-card]');
       if (attr) {
         keep = { attr, val: a.getAttribute(attr), st: tr && tr.dataset.st, row: tr && tr.dataset.row, value: a.value, type: a.type };
         try { keep.s = a.selectionStart; keep.e = a.selectionEnd; } catch (e) { /* number input */ }
@@ -1198,7 +1198,7 @@
     renderContent();
     if (!keep) return;
     let scope = '#content ';
-    if (keep.st) scope += `tr[data-st="${CSS.escape(keep.st)}"] `;
+    if (keep.st) scope += `[data-st="${CSS.escape(keep.st)}"] `;
     else if (keep.row !== undefined) scope += `tr[data-row="${CSS.escape(keep.row)}"] `;
     const el = document.querySelector(`${scope}[${keep.attr}="${CSS.escape(keep.val)}"]`);
     if (!el) return;
@@ -1615,6 +1615,31 @@
     save();
   }
 
+  /** Từ khoá gợi ý cho 2 ô nhận xét ngắn – bấm để thêm / bỏ */
+  const RV_KEYWORDS = {
+    skill: {
+      good: ['nghe hiểu tốt', 'phát âm chuẩn', 'nói tự tin, lưu loát', 'đọc hiểu tốt', 'viết câu mạch lạc', 'vốn từ phong phú', 'có tiến bộ rõ rệt'],
+      bad: ['nghe điền từ còn sai', 'phát âm chưa chuẩn', 'nói chưa tự tin', 'đọc hiểu còn chậm', 'viết còn sai chính tả', 'viết câu còn sai ngữ pháp'],
+    },
+    test: {
+      good: ['làm bài cẩn thận', 'nắm vững ngữ pháp', 'trình bày rõ ràng', 'tập trung trong giờ học', 'tích cực phát biểu', 'làm bài nhanh'],
+      bad: ['cần đọc kỹ đề', 'còn lỗi nhỏ khi viết lại câu', 'ngữ pháp chưa chắc', 'làm bài còn ẩu', 'chưa tập trung trong giờ học', 'chưa hăng hái phát biểu'],
+    },
+  };
+  function legacyText(item, col) {
+    return splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === col).map(x => '- ' + x).join('\n');
+  }
+  function noteValue(item, col) {
+    return item.skill === undefined && item.test === undefined ? legacyText(item, col) : (item[col] || '');
+  }
+  function kwChipsHTML(col, value) {
+    const have = new Set(splitItems(value).map(x => x.toLowerCase()));
+    const chip = (k, cls) => `<button type="button" class="kw ${cls} ${have.has(k.toLowerCase()) ? 'on' : ''}" data-kw="${esc(k)}" data-kwcol="${col}">${cls === 'good' ? '＋' : '△'} ${esc(k)}</button>`;
+    const g = RV_KEYWORDS[col];
+    return `<div class="kw-row"><span class="kw-lbl">👍</span>${g.good.map(k => chip(k, 'good')).join('')}</div>
+      <div class="kw-row"><span class="kw-lbl">💡</span>${g.bad.map(k => chip(k, 'bad')).join('')}</div>`;
+  }
+
   function renderReview() {
     const ks = sheetData(ui.cls, 'khaosat');
     const students = classData(ui.cls).students;
@@ -1622,50 +1647,86 @@
     const key = reviewMonth();
     const label = ids.map(sid => sessionLabel(ks, sid)).join(' + ');
     const groups = ids.map(sid => ({ sid, cols: reviewScores('', sid).map(x => x.col) }));
-    const nScore = groups.reduce((a, g) => a + g.cols.length, 0);
-    let h = `<h2 class="print-title">${esc(className(ui.cls))} – Nhận xét ${esc(label)}</h2>`;
-    h += `<table class="grid review"><thead><tr><th class="sticky c-stt">STT</th><th class="sticky c-name">Họ và tên</th>`;
-    groups.forEach(g => g.cols.forEach(c => { h += `<th class="sub">${esc(cap(shortLabel(c.label)))}<div class="muted">${esc(sessionLabel(ks, g.sid))}</div></th>`; }));
     const shNames = [...new Set(ids.map(diligenceSheet).filter(Boolean).map(m => m.name))].join(' + ') || 'chưa có sheet tháng này';
-    h += `<th>Trung bình</th>`;
-    ['Làm BTVN', 'Đạt từ mới', 'Đạt trọng tâm'].forEach(t => { h += `<th class="stat-h">${t}<div class="muted">${esc(shNames)}</div></th>`; });
-    h += `<th class="rv-col">🎧 Kỹ năng Nghe – Nói – Đọc – Viết</th><th class="rv-col">📝 Kỹ năng làm bài</th></tr></thead><tbody>`;
-    if (!students.length) h += `<tr><td class="empty" colspan="${9 + nScore}">Lớp chưa có học sinh.</td></tr>`;
+    let h = `<h2 class="print-title">${esc(className(ui.cls))} – Nhận xét ${esc(label)}</h2>`;
+    h += `<div class="rv-intro">💌 Nhận xét gửi phụ huynh – <b>${esc(label)}</b> · chuyên cần lấy từ ${esc(shNames)}.
+      Ghi ý ngắn hoặc bấm các từ khoá, phần <b>✨ Nhận xét hoàn chỉnh</b> sẽ tự viết lại.</div>`;
+    if (!students.length) h += `<div class="empty rv-empty">Lớp chưa có học sinh.</div>`;
+    h += `<div class="rv-cards">`;
     students.forEach((st, i) => {
       const item = reviewItem(st.id, key);
       const vals = [];
-      h += `<tr data-st="${esc(st.id)}"><td class="sticky c-stt">${i + 1}</td><td class="sticky c-name"><span class="rv-name">${esc(st.name)}</span></td>`;
+      let chips = '';
       groups.forEach(g => g.cols.forEach(c => {
         const v = toTen(getCell(ks, st.id, g.sid, c.key), getTotal(ks, g.sid, c.key));
         if (v !== null) vals.push(v);
-        h += `<td class="score ${targetClass(ks, st.id, v, c, g.sid)}"><b>${v === null ? '–' : fmt(v)}</b></td>`;
+        const mon = ids.length > 1 ? ` <i>${esc(sessionLabel(ks, g.sid).replace(/^tháng\s*/i, 'T'))}</i>` : '';
+        chips += `<span class="rv-sc ${targetClass(ks, st.id, v, c, g.sid)}"><small>${esc(cap(shortLabel(c.label)))}${mon}</small><b>${v === null ? '–' : fmt(v)}</b></span>`;
       }));
       const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      h += `<td class="score ${avg === null ? '' : avg >= 5 ? 'tgt-hit' : 'tgt-low'}"><b>${avg === null ? '–' : fmt(Math.round(avg * 10) / 10)}</b></td>`;
+      chips += `<span class="rv-sc avg ${avg === null ? '' : avg >= 5 ? 'tgt-hit' : 'tgt-low'}"><small>Trung bình</small><b>${avg === null ? '–' : fmt(Math.round(avg * 10) / 10)}</b></span>`;
       const dg = diligenceOf(st.id, key);
-      h += `<td class="stat">${pctHTML(dg.btvn)}</td><td class="stat">${pctHTML(dg.tumoi)}</td><td class="stat">${pctHTML(dg.kttt)}</td>`;
-      const legacy = item.skill === undefined && item.test === undefined;
-      const skillText = legacy ? splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === 'skill').map(x => '- ' + x).join('\n') : (item.skill || '');
-      const testText = legacy ? splitItems([item.strong, item.weak].join('\n')).filter(x => legacyCol(x) === 'test').map(x => '- ' + x).join('\n') : (item.test || '');
-      h += `<td class="rv-cell"><textarea data-rv="skill" rows="3" ${i === 0 ? 'placeholder="VD: nghe tốt, tuy nhiên nghe điền từ còn sai; nói chưa tự tin"' : ''}>${esc(skillText)}</textarea></td>`;
-      h += `<td class="rv-cell"><textarea data-rv="test" rows="3" ${i === 0 ? 'placeholder="VD: nắm vững ngữ pháp; cần đọc kỹ đề; lỗi nhỏ khi viết lại câu"' : ''}>${esc(testText)}</textarea></td></tr>`;
-    });
-    h += '</tbody></table>';
-    h += `<div class="rv-cards"><h3>💌 Nhận xét gửi phụ huynh – ${esc(label)}</h3>`;
-    students.forEach(st => {
-      const it = reviewItem(st.id, key);
-      const edited = hasOverride(it);
-      h += `<div class="rv-card" data-card="${esc(st.id)}"><div class="rv-head"><b>${esc(st.name)}</b>
-        <span class="rv-flag" ${edited ? '' : 'hidden'}>✏️ đã sửa tay</span>
-        <span class="spacer"></span>
-        <button class="btn" data-rvregen="${esc(st.id)}" ${edited ? '' : 'hidden'} title="Bỏ chỗ sửa tay, viết lại theo điểm mạnh / cần cải thiện">↺ Viết lại</button>
-        <button class="btn primary" data-rvcopy="${esc(st.id)}">📋 Sao chép</button></div>
-        <textarea data-rvtext="${esc(st.id)}" rows="8">${esc(reviewText(st, key))}</textarea></div>`;
+      const stat = (t, x) => `<span class="rv-st"><small>${t}</small>${pctHTML(x)}</span>`;
+      const av = avatarOf(st.name);
+      const edited = hasOverride(item);
+      const skillText = noteValue(item, 'skill'), testText = noteValue(item, 'test');
+      h += `<div class="rv-card" data-card="${esc(st.id)}" data-st="${esc(st.id)}">
+        <div class="rv-head"><span class="av" style="--ah:${av.hue}">${esc(av.ch)}</span>
+          <div class="rv-who"><b>${esc(st.name)}</b><small>STT ${i + 1}</small></div>
+          <span class="rv-flag" ${edited ? '' : 'hidden'}>✏️ đã sửa tay</span></div>
+        <div class="rv-scores">${chips}</div>
+        <div class="rv-stats">${stat('Làm BTVN', dg.btvn)}${stat('Đạt từ mới', dg.tumoi)}${stat('Đạt trọng tâm', dg.kttt)}</div>
+        <div class="rv-note"><div class="rv-note-h">🎧 Kỹ năng Nghe – Nói – Đọc – Viết</div>
+          <textarea data-rv="skill" rows="2" placeholder="Ghi ngắn hoặc bấm từ khoá bên dưới…">${esc(skillText)}</textarea>
+          <div class="kw-box" data-kwbox="skill">${kwChipsHTML('skill', skillText)}</div></div>
+        <div class="rv-note"><div class="rv-note-h">📝 Kỹ năng làm bài</div>
+          <textarea data-rv="test" rows="2" placeholder="Ghi ngắn hoặc bấm từ khoá bên dưới…">${esc(testText)}</textarea>
+          <div class="kw-box" data-kwbox="test">${kwChipsHTML('test', testText)}</div></div>
+        <div class="rv-full"><div class="rv-full-h"><span>✨ Nhận xét hoàn chỉnh</span><span class="spacer"></span>
+          <button class="btn" data-rvregen="${esc(st.id)}" ${edited ? '' : 'hidden'} title="Bỏ chỗ sửa tay, viết lại theo các ý ngắn">↺ Viết lại</button>
+          <button class="btn primary" data-rvcopy="${esc(st.id)}">📋 Sao chép</button></div>
+          <textarea data-rvtext="${esc(st.id)}" rows="8">${esc(reviewText(st, key))}</textarea></div>
+      </div>`;
     });
     h += '</div>';
     $('#content').innerHTML = h;
     document.querySelectorAll('#content [data-rvtext]').forEach(autoSize);
-    fixHeader();
+    document.querySelectorAll('#content [data-rv]').forEach(autoSize);
+  }
+  /** Lưu ô nhận xét ngắn (cột skill / test) của 1 HS rồi viết lại nhận xét hoàn chỉnh */
+  function saveShortNote(card, col, value) {
+    const stId = card.dataset.st;
+    const sid = reviewMonth();
+    const before = reviewItem(stId, sid);
+    const hadEdit = typeof before.text === 'string' && !!before.text;
+    // HS còn ý ghi kiểu cũ (Điểm mạnh / Cần cải thiện): lưu luôn cột còn lại để không mất ý
+    if (before.skill === undefined && before.test === undefined && (before.strong || before.weak)) {
+      const other = col === 'skill' ? 'test' : 'skill';
+      const ota = card.querySelector(`textarea[data-rv="${other}"]`);
+      if (ota && ota.value) setReviewField(stId, sid, other, ota.value);
+    }
+    setReviewField(stId, sid, col, value);
+    if (hadEdit) {
+      setReviewField(stId, sid, 'text', '');
+      setReviewField(stId, sid, 'basis', '');
+      const st = classData(ui.cls).students.find(s => s.id === stId);
+      toast(`↻ Nhận xét của ${st ? st.name : 'học sinh'} đã được viết lại theo ý mới`);
+    }
+    const box = card.querySelector(`[data-kwbox="${col}"]`);
+    if (box) box.innerHTML = kwChipsHTML(col, value);
+    refreshCard(stId);
+  }
+  /** Bấm từ khoá: có rồi thì bỏ, chưa có thì thêm thành 1 dòng mới */
+  function toggleKeyword(btn) {
+    const card = btn.closest('[data-card]');
+    const col = btn.dataset.kwcol, kw = btn.dataset.kw;
+    const ta = card.querySelector(`textarea[data-rv="${col}"]`);
+    const items = splitItems(ta.value);
+    const i = items.findIndex(x => x.toLowerCase() === kw.toLowerCase());
+    if (i >= 0) items.splice(i, 1); else items.push(kw);
+    ta.value = items.map(x => '- ' + x).join('\n');
+    autoSize(ta);
+    saveShortNote(card, col, ta.value);
   }
   function autoSize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }
   /** Cập nhật thẻ nhận xét của một học sinh khi cô sửa điểm mạnh / cần cải thiện */
@@ -1676,7 +1737,7 @@
     const sid = reviewMonth();
     const it = reviewItem(stId, sid);
     const edited = hasOverride(it);
-    const ta = card.querySelector('textarea');
+    const ta = card.querySelector('textarea[data-rvtext]');
     if (document.activeElement !== ta) ta.value = reviewText(st, sid);
     autoSize(ta);
     card.querySelector('.rv-flag').hidden = !edited;
@@ -2184,6 +2245,8 @@ ${sheet}</worksheet>`;
     }
     const pg = e.target.closest('[data-pg]');
     if (pg) { shiftWindow(Number(pg.dataset.pg)); return; }
+    const kwb = e.target.closest && e.target.closest('[data-kw]');
+    if (kwb) { e.preventDefault(); toggleKeyword(kwb); return; }
     const rm = e.target.closest && e.target.closest('[data-renmonth]');
     if (rm) { e.preventDefault(); commitUndo(); renameMonth(rm.dataset.renmonth); return; }
     const dm = e.target.closest && e.target.closest('[data-delmonth]');
@@ -2584,25 +2647,8 @@ ${sheet}</worksheet>`;
       return;
     }
     if (t.dataset.rv) {
-      const tr = t.closest('tr[data-st]');
-      const sid = reviewMonth();
-      const before = reviewItem(tr.dataset.st, sid);
-      const hadEdit = typeof before.text === 'string' && !!before.text;
-      // HS còn ý ghi kiểu cũ (Điểm mạnh / Cần cải thiện): lưu luôn cột còn lại để không mất ý
-      if (before.skill === undefined && before.test === undefined && (before.strong || before.weak)) {
-        const other = t.dataset.rv === 'skill' ? 'test' : 'skill';
-        const ota = tr.querySelector(`textarea[data-rv="${other}"]`);
-        if (ota && ota.value) setReviewField(tr.dataset.st, sid, other, ota.value);
-      }
-      setReviewField(tr.dataset.st, sid, t.dataset.rv, t.value);
-      // có ý mới → bỏ bản sửa tay cũ, viết lại nhận xét theo ý mới
-      if (hadEdit) {
-        setReviewField(tr.dataset.st, sid, 'text', '');
-        setReviewField(tr.dataset.st, sid, 'basis', '');
-        const st = classData(ui.cls).students.find(s => s.id === tr.dataset.st);
-        toast(`↻ Nhận xét của ${st ? st.name : 'học sinh'} đã được viết lại theo ý mới`);
-      }
-      refreshCard(tr.dataset.st);
+      autoSize(t);
+      saveShortNote(t.closest('[data-card]'), t.dataset.rv, t.value);
       return;
     }
     if (t.dataset.rvtext) {
