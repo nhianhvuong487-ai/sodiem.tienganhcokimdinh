@@ -7,37 +7,63 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Quicksand:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612070813">
+  <link rel="stylesheet" href="style.css?v=202612151200">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="logo">✦</span> Sổ Điểm</div>
-    <nav id="classTabs" class="class-tabs" aria-label="Chọn lớp"></nav>
-    <span id="syncStatus" class="sync local">💾 Chỉ lưu trên máy này</span>
-    <div class="font-ctrl">
-      <label>Font
-        <select id="fontSel"></select>
-      </label>
-      <label>Cỡ chữ
-        <select id="sizeSel"></select>
-      </label>
+  <div class="app" id="app">
+    <!-- Thanh bên trái: danh sách lớp (thu gọn được) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-brand">
+        <span class="sb-logo">✦</span>
+        <div class="sb-title"><b>Sổ Điểm</b><small>Tiếng Anh</small></div>
+      </div>
+      <div class="sb-section">Lớp học</div>
+      <nav id="classTabs" class="sb-classes" aria-label="Chọn lớp"></nav>
+      <div class="sb-bottom">
+        <span id="syncStatus" class="sync local">💾 Chỉ lưu trên máy này</span>
+        <div class="font-ctrl">
+          <label><span>Font</span><select id="fontSel"></select></label>
+          <label><span>Cỡ chữ</span><select id="sizeSel"></select></label>
+        </div>
+      </div>
+    </aside>
+    <div class="sb-overlay" id="sbOverlay"></div>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button class="icon-btn" id="sbToggle" title="Thu gọn / mở thanh bên">☰</button>
+        <div class="crumb">
+          <span class="crumb-root">Lớp học</span><span class="crumb-sep">/</span>
+          <b id="crumbName"></b>
+          <span class="pill-live" id="classStat"></span>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn" id="exportCsv" title="Tải file Excel (.xlsx) của sheet đang xem">⬇<span class="btn-txt"> Xuất file</span></button>
+        <div class="menu-wrap">
+          <button class="icon-btn" id="moreBtn" title="Thêm">⋯</button>
+          <div class="menu" id="moreMenu" hidden>
+            <button id="printBtn">🖨 In</button>
+            <button id="backupBtn" title="Lấy toàn bộ dữ liệu (chép hoặc tải file)">💾 Sao lưu</button>
+            <button id="restoreBtn" title="Dán hoặc chọn file sao lưu">↺ Khôi phục</button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <nav id="sheetTabs" class="sheet-tabs" aria-label="Chọn sheet"></nav>
+        <nav class="month-tabs" id="monthTabs" aria-label="Chọn tháng" hidden></nav>
+        <section class="toolbar" id="toolbar"></section>
+        <div class="pagerbar">
+          <div class="pager-left" id="pager"></div>
+          <details class="hint-box">
+            <summary>Chú thích &amp; phím tắt</summary>
+            <p class="hint" id="hint"></p>
+          </details>
+        </div>
+        <div class="table-wrap" id="content"></div>
+      </main>
     </div>
-  </header>
-
-  <main>
-    <div class="tabs-row">
-      <nav id="sheetTabs" class="sheet-tabs" aria-label="Chọn sheet"></nav>
-      <div class="class-stat" id="classStat"></div>
-    </div>
-
-    <nav class="month-tabs" id="monthTabs" aria-label="Chọn tháng" hidden></nav>
-
-    <section class="toolbar" id="toolbar"></section>
-
-    <p class="hint" id="hint"></p>
-
-    <div class="table-wrap" id="content"></div>
-  </main>
+  </div>
 
   <dialog id="bulkDialog">
     <form method="dialog">
@@ -138,8 +164,8 @@
 
   <input type="file" id="importFile" accept="application/json" hidden>
 
-  <script src="firebase-config.js?v=202612070813"></script>
-  <script src="app.js?v=202612070813"></script>
-  <script type="module" src="cloud.js?v=202612070813"></script>
+  <script src="firebase-config.js?v=202612151200"></script>
+  <script src="app.js?v=202612151200"></script>
+  <script type="module" src="cloud.js?v=202612151200"></script>
 </body>
 </html>
