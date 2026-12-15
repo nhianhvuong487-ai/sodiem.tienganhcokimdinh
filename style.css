@@ -695,3 +695,6 @@ main { padding: 0 22px 40px; }
   .toolbar input[type=text] { min-width: 0; flex: 1 1 100%; }
   .table-wrap { max-height: none; }
 }
+/* Nút đổi tên tháng (trên tháng đang chọn) */
+.month-tabs .tab-ed { margin-left: 4px; padding: 0 .3em; border-radius: 50%; opacity: .6; cursor: pointer; }
+.month-tabs .tab-ed:hover { opacity: 1; background: rgba(37, 99, 235, .15); }
