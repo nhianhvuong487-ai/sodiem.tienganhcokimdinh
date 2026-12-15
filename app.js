@@ -686,13 +686,78 @@
     const i = sh.sessions.findIndex(s => s.id === sid);
     return SESSION_HUES[(i < 0 ? 0 : i) % SESSION_HUES.length];
   }
-  function visibleSessions(sh) {
-    if (ui.session !== 'all') {
-      const s = sh.sessions.find(x => x.id === String(ui.session));
-      if (s) return [s];
-      ui.session = 'all';
+  // ---------- Xem theo trang buổi: "‹ Buổi 3 đến 7 ›" ----------
+  function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function perPage() { return ui.perPage === 'all' ? Infinity : (Number(ui.perPage) || 5); }
+  function sessKey() { return ui.cls + '__' + ui.sheet; }
+  /** Trang mặc định: có buổi hôm nay, nếu không thì buổi gần nhất đã có dữ liệu (kèm buổi kế tiếp) */
+  function defaultStart(sh, pp) {
+    const t = todayISO();
+    let idx = sh.sessions.findIndex(s => s.date === t);
+    if (idx < 0) {
+      const students = classData(ui.cls).students;
+      for (let i = sh.sessions.length - 1; i >= 0 && idx < 0; i--) {
+        const sid = sh.sessions[i].id;
+        if (students.some(st => sh.data[st.id] && sh.data[st.id][sid] && Object.keys(sh.data[st.id][sid]).length)) idx = i;
+      }
+      if (idx < 0) return 0;
+      idx = Math.min(idx + 1, sh.sessions.length - 1);
     }
-    return sh.sessions;
+    return Math.max(0, idx - pp + 1);
+  }
+  function sessWindow(sh) {
+    const n = sh.sessions.length, pp = perPage();
+    if (pp >= n) return { start: 0, end: n };
+    let start = ui.sessStart && ui.sessStart[sessKey()];
+    if (start == null) start = defaultStart(sh, pp);
+    start = Math.max(0, Math.min(start, n - pp));
+    return { start, end: start + pp };
+  }
+  function visibleSessions(sh) {
+    const w = sessWindow(sh);
+    return sh.sessions.slice(w.start, w.end);
+  }
+  function shiftWindow(dir) {
+    const sh = sheetData(ui.cls, ui.sheet);
+    const w = sessWindow(sh), pp = Math.min(perPage(), sh.sessions.length);
+    if (!ui.sessStart) ui.sessStart = {};
+    ui.sessStart[sessKey()] = Math.max(0, Math.min(w.start + dir * pp, sh.sessions.length - pp));
+    saveUI(); renderContent();
+  }
+  /** Thanh chuyển trang buổi phía trên bảng */
+  function renderPager() {
+    const el = $('#pager');
+    if (!el) return;
+    const def = sheetDef(ui.sheet);
+    if (def.type !== 'sessions') { el.innerHTML = ''; return; }
+    const sh = sheetData(ui.cls, ui.sheet);
+    const n = sh.sessions.length;
+    const w = sessWindow(sh);
+    const first = sh.sessions[w.start], last = sh.sessions[w.end - 1];
+    const lab = s => s ? sessionLabel(sh, s.id) : '';
+    const range = !n ? 'Chưa có buổi' : w.end - w.start <= 1 ? lab(first)
+      : (/^Buổi \d+$/.test(lab(first)) && /^Buổi \d+$/.test(lab(last)) ? `${lab(first)} đến ${lab(last).replace('Buổi ', '')}` : `${lab(first)} đến ${lab(last)}`);
+    el.innerHTML = `<div class="pager"><button class="pg" data-pg="-1" ${w.start <= 0 ? 'disabled' : ''} title="Các buổi trước">‹</button>
+        <span class="pg-label">${esc(range)}</span>
+        <button class="pg" data-pg="1" ${w.end >= n ? 'disabled' : ''} title="Các buổi sau">›</button></div>
+      <span class="pg-count">${n} ${/^Buổi/.test(lab(first) || 'Buổi') ? 'buổi' : 'cột'} trong ${isClassScore(ui.sheet) ? 'tháng' : 'sheet'}</span>
+      <select id="perPage" class="pg-per" title="Số buổi mỗi trang">
+        ${[['5', '5 buổi / trang'], ['10', '10 buổi / trang'], ['all', 'Hiện tất cả']].map(([v, t]) => `<option value="${v}" ${String(ui.perPage || '5') === v ? 'selected' : ''}>${t}</option>`).join('')}
+      </select>`;
+  }
+  const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  function shortDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return `${WEEKDAY[d.getDay()]}, ${Number(m[3])}/${Number(m[2])}`;
+  }
+  /** Ảnh đại diện chữ cái: chữ đầu của tên (chữ cuối trong họ tên) */
+  function avatarOf(name) {
+    const w = String(name || '?').trim().split(/\s+/);
+    const ch = (w[w.length - 1] || '?').charAt(0).toUpperCase();
+    let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return { ch, hue: h };
   }
 
   // ---------- Font ----------
@@ -710,25 +775,30 @@
 
   // ---------- Render ----------
   function renderClassTabs() {
+    if (!ui.folders || typeof ui.folders !== 'object') ui.folders = {};
+    const item = c => {
+      const short = String(c.name).replace(/^Lớp\s+/i, '').slice(0, 4);
+      return `<button data-cls="${esc(c.id)}" class="sb-item ${c.id === ui.cls ? 'active' : ''}" title="${esc(c.group ? c.group + ' – ' + c.name : c.name)}">
+        <span class="sb-av">${esc(short)}</span><span class="sb-name">${esc(c.group ? c.name : c.name)}</span><span class="cnt" data-cnt="${esc(c.id)}"></span></button>`;
+    };
     let html = '';
     let i = 0;
     while (i < CLASSES.length) {
       const c = CLASSES[i];
       if (c.group) {
         const g = c.group;
-        html += `<div class="group"><span class="group-label">${esc(g)}</span>`;
-        while (i < CLASSES.length && CLASSES[i].group === g) {
-          const x = CLASSES[i];
-          html += `<button data-cls="${esc(x.id)}" class="${x.id === ui.cls ? 'active' : ''}">${esc(x.name)} <span class="cnt" data-cnt="${esc(x.id)}"></span></button>`;
-          i++;
-        }
-        html += '</div>';
+        const members = [];
+        while (i < CLASSES.length && CLASSES[i].group === g) { members.push(CLASSES[i]); i++; }
+        const open = ui.folders[g] !== false || members.some(m => m.id === ui.cls);
+        html += `<div class="sb-folder ${open ? 'open' : ''}">
+          <button class="sb-folder-head" data-folder="${esc(g)}" title="${esc(g)}"><span class="caret">▸</span><span class="sb-av folder">📁</span><span class="sb-name">${esc(g)}</span><span class="cnt">${members.reduce((a, m) => a + classData(m.id).students.length, 0)}</span></button>
+          <div class="sb-folder-body">${members.map(item).join('')}</div></div>`;
       } else {
-        html += `<button data-cls="${esc(c.id)}" class="${c.id === ui.cls ? 'active' : ''}">${esc(c.name)} <span class="cnt" data-cnt="${esc(c.id)}"></span></button>`;
+        html += item(c);
         i++;
       }
     }
-    html += `<button class="cls-manage" id="manageClasses" title="Thêm, đổi tên, xoá hoặc khôi phục lớp">⚙ Lớp</button>`;
+    html += `<button class="sb-item sb-manage" id="manageClasses" title="Thêm, đổi tên, xoá hoặc khôi phục lớp"><span class="sb-av">⚙</span><span class="sb-name">Quản lý lớp</span></button>`;
     $('#classTabs').innerHTML = html;
     updateCounts();
   }
@@ -743,7 +813,9 @@
       if (el) el.textContent = n;
     });
     const stat = document.getElementById('classStat');
-    if (stat) stat.innerHTML = `${esc(className(ui.cls))}: <b>${classData(ui.cls).students.length}</b> học sinh · Tất cả các lớp: <b>${all}</b> học sinh`;
+    if (stat) stat.innerHTML = `<b>${classData(ui.cls).students.length}</b> học sinh · cả trung tâm <b>${all}</b>`;
+    const crumb = document.getElementById('crumbName');
+    if (crumb) crumb.textContent = className(ui.cls);
   }
 
   function renderSheetTabs() {
@@ -751,7 +823,8 @@
     const inScore = isClassScore(ui.sheet);
     $('#sheetTabs').innerHTML = SHEETS.map(s => {
       const act = (s.id === 'trenlop' ? inScore : s.id === ui.sheet) ? 'active' : '';
-      return `<button data-sheet="${s.id}" class="${act}">${esc(s.name)}</button>`;
+      const icon = { trenlop: '☑', khaosat: '📊', nhanxet: '✎', kehoach: '📘' }[s.id] || '';
+      return `<button data-sheet="${s.id}" class="${act}"><span class="tab-ic">${icon}</span>${esc(s.name)}</button>`;
     }).join('');
     // Hàng tháng (bên dưới): chỉ hiện khi đang ở "Điểm trên lớp"
     const row = $('#monthTabs');
@@ -777,11 +850,8 @@
         <button class="btn" id="sortNames" title="Sắp xếp theo tên (chữ cuối của họ tên), ví dụ “Thu An” xếp theo “An”">↕ Sắp xếp A→Z</button>
         <button class="btn soft" id="addCol">+ Thêm cột</button>
         <button class="btn soft" id="delCol">− Xoá cột</button>
-        <button class="btn soft" id="addSession">+ Thêm buổi</button>
-        <select id="sessionFilter" title="Lọc buổi">
-          <option value="all">Hiện tất cả ${sh.sessions.length} buổi</option>
-          ${sh.sessions.map(s => `<option value="${esc(s.id)}">Chỉ ${esc(sessionLabel(sh, s.id))}</option>`).join('')}
-        </select>`;
+        <button class="btn soft" id="addSession">+ Thêm buổi</button>`;
+      void sh;
     } else if (def.type === 'review') {
       const ks = sheetData(ui.cls, 'khaosat');
       const cur = reviewMonthIds();
@@ -794,14 +864,9 @@
       html += `<button class="btn primary" id="addPlan">+ Thêm dòng kế hoạch</button>`;
     }
     html += `<span class="undo-group"><button class="btn" id="undoBtn" disabled>↶ Hoàn tác</button><button class="btn" id="redoBtn" disabled>↷ Làm lại</button></span>
-      <span class="spacer"></span>
-      <button class="btn" id="exportCsv" title="Tải file Excel (.xlsx) của sheet đang xem">⬇ Xuất Excel</button>
-      <button class="btn" id="printBtn">In</button>
-      <button class="btn" id="backupBtn" title="Lấy toàn bộ dữ liệu (chép hoặc tải file)">Sao lưu</button>
-      <button class="btn" id="restoreBtn" title="Dán hoặc chọn file sao lưu">Khôi phục</button>`;
+`;
     $('#toolbar').innerHTML = html;
     updateUndoButtons();
-    if (def.type === 'sessions') $('#sessionFilter').value = String(ui.session);
 
     if (def.type === 'review') {
       $('#hint').innerHTML = `Tích chọn <b>một hoặc nhiều tháng</b> (VD tháng 10 + 11). Bảng lấy <b>điểm khảo sát</b> (Nghe – Nói – Bài làm) và tỷ lệ BTVN / từ mới / trọng tâm của các tháng đó. Cô ghi ý vào 2 cột <b>Kỹ năng Nghe – Nói – Đọc – Viết</b> và <b>Kỹ năng làm bài</b> (mỗi ý một dòng hoặc cách nhau dấu chấm phẩy), ghi cả điểm tốt lẫn điểm cần cải thiện — web tự tách: <i>tốt, ổn, tiến bộ…</i> là khen; <i>cần, chưa, còn, tuy nhiên…</i> là góp ý (kèm gợi ý). Ý ở cột nào được đưa xuống đúng mục đó (mục 4 / mục 5); mục 2, 3 lấy theo tỷ lệ đạt từ mới / trọng tâm và làm BTVN. Để trống thì web tự nhận xét dựa trên điểm. Web tự thêm nhận xét về <b>làm BTVN</b> và <b>học từ mới</b> theo tỷ lệ ở sheet điểm trên lớp <b>đúng tháng đó</b> — chưa có dữ liệu thì để trống (BTVN ≥ 90%: chăm chỉ; 60–90%: cần thường xuyên hơn; dưới 60%: cần chăm chỉ hơn — từ mới: ≥ 80% / 50–80% / dưới 50%). Có thể sửa tay từng nhận xét; bấm <b>↺ Viết lại</b> để quay về bản tự động.`;
@@ -820,6 +885,7 @@
     const sl = wrap.scrollLeft, st = wrap.scrollTop;
     updateCounts();
     validSheet();
+    renderPager();
     const type = sheetDef(ui.sheet).type;
     if (type === 'sessions') renderSessions();
     else if (type === 'review') renderReview();
@@ -856,6 +922,8 @@
     const sessions = visibleSessions(sh);
     const hasAttend = !!attendCol(sh);
     const st = s => `style="--h:${hueOf(sh, s.id)}"`;
+    const today = todayISO();
+    const isToday = s => s.date === today;
     const hasTarget = !!sheetDef(ui.sheet).target;
     const lead = hasTarget ? 3 : 2;
     const cf = {};
@@ -869,7 +937,9 @@
     h += '<th rowspan="2" class="sticky c-stt">STT</th><th rowspan="2" class="sticky c-name">Họ và tên</th>';
     if (hasTarget) h += '<th rowspan="2" class="sticky c-target">Điểm<br>mục tiêu<br>(/10)</th>';
     sessions.forEach(s => {
-      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start" ${st(s)}><span class="sess-lbl" data-rensess="${esc(s.id)}" title="Bấm đúp để đổi tên (VD: Tháng 11)">${esc(sessionLabel(sh, s.id))}</span> <button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(sessionLabel(sh, s.id))}">×</button>${s.name ? '' : `<div><input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}" title="Ngày học"></div>`}</th>`;
+      const full = sessionLabel(sh, s.id);
+      const shortLbl = s.name ? full : full.replace(/^Buổi\s+/, 'B');
+      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start ${isToday(s) ? 'today' : ''}" ${st(s)}><div class="sh-top"><span class="sess-lbl" data-rensess="${esc(s.id)}" title="${esc(full)} · bấm đúp để đổi tên (VD: Tháng 11)">${esc(shortLbl)}</span><button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(full)}">×</button></div>${s.name ? '' : `<label class="sh-date" title="Chọn ngày học">${s.date ? esc(shortDate(s.date)) : '+ ngày'}<input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}"></label>`}</th>`;
     });
     const stats = isClassScore(ui.sheet) ? statColsOf(sh) : [];
     h += '<th rowspan="3" class="sess-start">Tổng số<br>buổi đi học</th><th rowspan="3">Số buổi<br>vắng</th><th rowspan="3">Điểm TB<br>(/10)</th>';
@@ -879,7 +949,7 @@
       if (!cf[s.id].length) { h += `<th class="sub ss sess-start" ${st(s)}>(chưa có cột)</th>`; return; }
       cf[s.id].forEach((c, i) => {
         const n = cf[s.id].length;
-        h += `<th class="sub ss ${i === 0 ? 'sess-start' : ''}" ${st(s)} draggable="true" data-dragcol="${esc(c.key)}" data-dragsess="${esc(s.id)}" title="Kéo để đổi chỗ cột · bấm đúp tên để đổi tên"><span class="lbl" data-rencol="${esc(c.key)}">${esc(c.label)}</span><span class="col-tools"><button class="col-move" data-colmove="${esc(c.key)}" data-colmovesess="${esc(s.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Dời cột sang trái">‹</button><button class="col-del" data-delcol="${esc(c.key)}" data-delcolsess="${esc(s.id)}" title="Xoá cột “${esc(c.label)}”">×</button><button class="col-move" data-colmove="${esc(c.key)}" data-colmovesess="${esc(s.id)}" data-dir="1" ${i === n - 1 ? 'disabled' : ''} title="Dời cột sang phải">›</button></span></th>`;
+        h += `<th class="sub ss ${i === 0 ? 'sess-start' : ''} ${isToday(s) ? 'today' : ''}" ${st(s)} draggable="true" data-dragcol="${esc(c.key)}" data-dragsess="${esc(s.id)}" title="Kéo để đổi chỗ cột · bấm đúp tên để đổi tên"><span class="lbl" data-rencol="${esc(c.key)}">${esc(c.label)}</span><span class="col-tools"><button class="col-move" data-colmove="${esc(c.key)}" data-colmovesess="${esc(s.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Dời cột sang trái">‹</button><button class="col-del" data-delcol="${esc(c.key)}" data-delcolsess="${esc(s.id)}" title="Xoá cột “${esc(c.label)}”">×</button><button class="col-move" data-colmove="${esc(c.key)}" data-colmovesess="${esc(s.id)}" data-dir="1" ${i === n - 1 ? 'disabled' : ''} title="Dời cột sang phải">›</button></span></th>`;
       });
     });
     h += `</tr><tr class="totals-row"><th colspan="${lead}" class="sticky c-stt" style="text-align:right">Tổng số câu →</th>`;
@@ -901,12 +971,13 @@
 
     students.forEach((stu, idx) => {
       h += `<tr data-st="${stu.id}"><td class="sticky c-stt">${idx + 1}</td>`;
-      h += `<td class="sticky c-name"><input class="name" data-name="${stu.id}" value="${esc(stu.name)}"></td>`;
+      const av = avatarOf(stu.name);
+      h += `<td class="sticky c-name"><div class="stu"><span class="av" style="--ah:${av.hue}">${esc(av.ch)}</span><div class="stu-main"><input class="name" data-name="${stu.id}" value="${esc(stu.name)}"><span class="stu-pill" data-pill>${pillHTML(sh, stu.id)}</span></div></div></td>`;
       if (hasTarget) h += `<td class="sticky c-target"><input type="text" inputmode="decimal" class="target" data-target="${stu.id}" value="${esc(sh.targets[stu.id] ?? '')}" placeholder="—" title="Điểm mục tiêu (/10)"></td>`;
       sessions.forEach(s => {
         const abs = sessionAbsent(sh, stu.id, s.id) ? 'absent' : '';
         if (!cf[s.id].length) { h += `<td class="sc sess-start ${abs}" ${st(s)}></td>`; return; }
-        cf[s.id].forEach((c, i) => { h += cellHTML(sh, stu.id, s.id, c, `sc ${i === 0 ? 'sess-start' : ''} ${abs}`, st(s)); });
+        cf[s.id].forEach((c, i) => { h += cellHTML(sh, stu.id, s.id, c, `sc ${i === 0 ? 'sess-start' : ''} ${abs} ${isToday(s) ? 'today' : ''}`, st(s)); });
       });
       const avg = studentAvg(sh, stu.id);
       const att = attendance(sh, stu.id);
@@ -929,7 +1000,7 @@
     h += '</tbody>';
 
     if (students.length) {
-      h += `<tfoot><tr><td colspan="${lead}" class="sticky c-stt" style="text-align:right">TB lớp / Có mặt</td>`;
+      h += `<tfoot><tr><td colspan="${lead}" class="sticky c-stt foot-lbl">TỔNG KẾT</td>`;
       sessions.forEach(s => {
         if (!cf[s.id].length) { h += `<td class="sc sess-start" ${st(s)}></td>`; return; }
         cf[s.id].forEach((c, i) => {
@@ -1013,9 +1084,23 @@
     });
   }
 
+  /** Nhãn nhỏ dưới tên: BTVN đã làm / đã chấm trong sheet tháng */
+  function pillHTML(sh, stId) {
+    if (!isClassScore(ui.sheet)) return '';
+    const x = statColsOf(sh).find(y => y.def.key === 'btvn');
+    if (!x) return '';
+    const r = statOf(sh, stId, x.def, x.col);
+    if (!r.total) return '';
+    const cls = r.ok === r.total ? 'ok' : r.ok === 0 ? 'none' : 'part';
+    const txt = r.ok === r.total ? 'Đủ BTVN' : r.ok === 0 ? 'Chưa làm BTVN' : 'Thiếu BTVN';
+    return `<span class="pill ${cls}">${txt} ${r.ok}/${r.total}</span>`;
+  }
+
   function updateRow(tr) {
     const sh = sheetData(ui.cls, ui.sheet);
     const stId = tr.dataset.st;
+    const pill = tr.querySelector('[data-pill]');
+    if (pill) pill.innerHTML = pillHTML(sh, stId);
     const avg = studentAvg(sh, stId);
     const att = attendance(sh, stId);
     tr.querySelector('[data-att]').textContent = att === null ? '—' : `${att}/${sh.sessions.length}`;
@@ -1071,10 +1156,22 @@
 
   function renderAll() {
     applyFont();
+    document.getElementById('app').classList.toggle('sb-collapsed', !!ui.sbCollapsed && !isNarrow());
     renderClassTabs();
     renderSheetTabs();
     renderToolbar();
     renderContent();
+  }
+
+  /** Thanh bên: máy tính = thu gọn chỉ còn biểu tượng; điện thoại = trượt ra / vào */
+  function isNarrow() { return window.matchMedia('(max-width: 900px)').matches; }
+  function toggleSidebar() {
+    const app = document.getElementById('app');
+    if (isNarrow()) { app.classList.toggle('sb-open'); return; }
+    ui.sbCollapsed = !app.classList.contains('sb-collapsed');
+    app.classList.toggle('sb-collapsed', ui.sbCollapsed);
+    saveUI();
+    setTimeout(fixHeader, 220);
   }
 
   /** Vẽ lại khi người khác sửa, giữ nguyên ô đang nhập của mình */
@@ -1090,9 +1187,6 @@
         try { keep.s = a.selectionStart; keep.e = a.selectionEnd; } catch (e) { /* number input */ }
       }
     }
-    const sh = sheetData(ui.cls, ui.sheet);
-    const sessCount = $('#sessionFilter') ? $('#sessionFilter').options.length : -1;
-    if (sh.sessions && sessCount !== sh.sessions.length + 1 && !$('#toolbar').contains(a)) renderToolbar();
     renderContent();
     if (!keep) return;
     let scope = '#content ';
@@ -2067,6 +2161,21 @@ ${sheet}</worksheet>`;
 
   // ---------- Sự kiện ----------
   document.addEventListener('click', e => {
+    // menu ⋯ ở đầu trang
+    const menu = $('#moreMenu');
+    if (menu && !menu.hidden && !e.target.closest('.menu-wrap')) menu.hidden = true;
+    if (e.target.closest('#moreBtn')) { menu.hidden = !menu.hidden; return; }
+    if (e.target.closest('#moreMenu button')) menu.hidden = true;
+    // thanh bên
+    if (e.target.closest('#sbToggle')) { toggleSidebar(); return; }
+    if (e.target.closest('#sbOverlay')) { document.getElementById('app').classList.remove('sb-open'); return; }
+    const fh = e.target.closest('[data-folder]');
+    if (fh) {
+      if (document.getElementById('app').classList.contains('sb-collapsed')) { toggleSidebar(); return; }
+      ui.folders[fh.dataset.folder] = !fh.parentElement.classList.contains('open'); saveUI(); fh.parentElement.classList.toggle('open'); return;
+    }
+    const pg = e.target.closest('[data-pg]');
+    if (pg) { shiftWindow(Number(pg.dataset.pg)); return; }
     const dm = e.target.closest && e.target.closest('[data-delmonth]');
     if (dm) { e.preventDefault(); commitUndo(); deleteMonth(dm.dataset.delmonth); return; }
     const t = e.target.closest('button');
@@ -2075,7 +2184,7 @@ ${sheet}</worksheet>`;
     if (t.id !== 'undoBtn' && t.id !== 'redoBtn') commitUndo();
     const d = t.dataset;
     if (d.close) { t.closest('dialog').close(); return; }
-    if (d.cls) { ui.cls = d.cls; ui.session = 'all'; validSheet(); if (isClassScore(ui.sheet)) pickCurrentMonth(); saveUI(); renderAll(); return; }
+    if (d.cls) { document.getElementById('app').classList.remove('sb-open'); ui.cls = d.cls; ui.session = 'all'; validSheet(); if (isClassScore(ui.sheet)) pickCurrentMonth(); saveUI(); renderAll(); return; }
     if (d.monrestore) { restoreMonth(d.moncls, d.monrestore); return; }
     if (d.rvcopy) {
       const st = classData(ui.cls).students.find(s => s.id === d.rvcopy);
@@ -2397,7 +2506,7 @@ ${sheet}</worksheet>`;
 
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'sessionFilter') { ui.session = t.value; saveUI(); renderContent(); return; }
+    if (t.id === 'perPage') { ui.perPage = t.value; saveUI(); renderContent(); return; }
     if (t.dataset.rvm) {
       const sel = [...document.querySelectorAll('#toolbar [data-rvm]:checked')].map(x => x.dataset.rvm);
       if (!sel.length) { t.checked = true; toast('Cần chọn ít nhất một tháng'); return; }
