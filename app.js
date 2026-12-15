@@ -841,7 +841,8 @@
       const act = m.id === ui.sheet ? 'active' : '';
       const x = m.id === 'trenlop' ? '' : `<span class="tab-x" data-delmonth="${esc(m.id)}" title="Xoá sheet ${esc(m.name)}">×</span>`;
       const now = monthNo(m.name) === new Date().getMonth() + 1;
-      return `<button data-sheet="${esc(m.id)}" class="month-tab ${act} ${now ? 'is-now' : ''}" title="${now ? 'Tháng hiện tại · ' : ''}Bấm đúp để đổi tên">${now ? '📍 ' : ''}${esc(m.name)}${x}</button>`;
+      const ed = act ? `<span class="tab-ed" data-renmonth="${esc(m.id)}" title="Đổi tên ${esc(m.name)}">✎</span>` : '';
+      return `<button data-sheet="${esc(m.id)}" class="month-tab ${act} ${now ? 'is-now' : ''}" title="${now ? 'Tháng hiện tại · ' : ''}Bấm ✎ hoặc bấm đúp để đổi tên">${now ? '📍 ' : ''}${esc(m.name)}${ed}${x}</button>`;
     }).join('') + `<button class="add-month" id="addMonth" title="Thêm sheet điểm theo tháng cho ${esc(className(ui.cls))}">+ Thêm tháng</button>`;
   }
 
@@ -2183,6 +2184,8 @@ ${sheet}</worksheet>`;
     }
     const pg = e.target.closest('[data-pg]');
     if (pg) { shiftWindow(Number(pg.dataset.pg)); return; }
+    const rm = e.target.closest && e.target.closest('[data-renmonth]');
+    if (rm) { e.preventDefault(); commitUndo(); renameMonth(rm.dataset.renmonth); return; }
     const dm = e.target.closest && e.target.closest('[data-delmonth]');
     if (dm) { e.preventDefault(); commitUndo(); deleteMonth(dm.dataset.delmonth); return; }
     const t = e.target.closest('button');
