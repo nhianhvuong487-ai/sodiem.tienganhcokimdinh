@@ -511,7 +511,14 @@
   }
   function sheetsOf(cid) {
     const months = ((classEntry(cid) || {}).months || []).map(m => sheetDef(m.id));
-    return [SHEETS[0], ...months, SHEETS[1], SHEETS[2], SHEETS[3]];
+    const list = [SHEETS[0], ...months, SHEETS[1], SHEETS[2]];
+    if (isIeltsClass(cid)) list.push(SHEETS[3]);
+    return list;
+  }
+  /** Sheet "Kế hoạch IELTS" chỉ có ở lớp IELTS (id / tên / nhóm có chữ "ielts") */
+  function isIeltsClass(cid) {
+    const c = classEntry(cid) || {};
+    return /ielts/i.test([cid, c.name, c.group].join(' '));
   }
   function validSheet() {
     if (!sheetsOf(ui.cls).some(s => s.id === ui.sheet)) { ui.sheet = 'trenlop'; ui.session = 'all'; }
@@ -821,7 +828,7 @@
   function renderSheetTabs() {
     validSheet();
     const inScore = isClassScore(ui.sheet);
-    $('#sheetTabs').innerHTML = SHEETS.map(s => {
+    $('#sheetTabs').innerHTML = SHEETS.filter(s => s.id !== 'kehoach' || isIeltsClass(ui.cls)).map(s => {
       const act = (s.id === 'trenlop' ? inScore : s.id === ui.sheet) ? 'active' : '';
       const icon = { trenlop: '☑', khaosat: '📊', nhanxet: '✎', kehoach: '📘' }[s.id] || '';
       return `<button data-sheet="${s.id}" class="${act}"><span class="tab-ic">${icon}</span>${esc(s.name)}</button>`;
