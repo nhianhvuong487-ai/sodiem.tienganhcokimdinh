@@ -730,3 +730,6 @@ main { padding: 0 22px 40px; }
 .kw-tab.on { background: #2563eb; color: #fff; font-weight: 600; }
 .kw-n { background: #f59e0b; color: #fff; border-radius: 999px; font-size: .8em; min-width: 1.4em; padding: 0 .35em; text-align: center; }
 .kw-tab.on .kw-n { background: #fff; color: #2563eb; }
+.grid .sh-date .sd-ed { font-size: .9em; opacity: .45; }
+.grid .sh-date:hover .sd-ed { opacity: 1; }
+.grid .sh-date input.sdate { pointer-events: none; }

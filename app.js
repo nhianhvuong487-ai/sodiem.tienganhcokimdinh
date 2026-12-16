@@ -947,7 +947,7 @@
     sessions.forEach(s => {
       const full = sessionLabel(sh, s.id);
       const shortLbl = s.name ? full : full.replace(/^Buổi\s+/, 'B');
-      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start ${isToday(s) ? 'today' : ''}" ${st(s)}><div class="sh-top"><span class="sess-lbl" data-rensess="${esc(s.id)}" title="${esc(full)} · bấm đúp để đổi tên (VD: Tháng 11)">${esc(shortLbl)}</span><button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(full)}">×</button></div>${s.name ? '' : `<label class="sh-date" title="Chọn ngày học">${s.date ? esc(shortDate(s.date)) : '+ ngày'}<input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}"></label>`}</th>`;
+      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start ${isToday(s) ? 'today' : ''}" ${st(s)}><div class="sh-top"><span class="sess-lbl" data-rensess="${esc(s.id)}" title="${esc(full)} · bấm đúp để đổi tên (VD: Tháng 11)">${esc(shortLbl)}</span><button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(full)}">×</button></div>${s.name ? '' : `<label class="sh-date ${s.date ? '' : 'no-date'}" title="${s.date ? 'Bấm để sửa ngày học' : 'Bấm để chọn ngày học'}">${s.date ? esc(shortDate(s.date)) + ' <span class="sd-ed">✎</span>' : '+ ngày'}<input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}"></label>`}</th>`;
     });
     const stats = isClassScore(ui.sheet) ? statColsOf(sh) : [];
     h += '<th rowspan="3" class="sess-start">Tổng số<br>buổi đi học</th><th rowspan="3">Số buổi<br>vắng</th><th rowspan="3">Điểm TB<br>(/10)</th>';
@@ -1184,6 +1184,31 @@
 
   /** Vẽ lại khi người khác sửa, giữ nguyên ô đang nhập của mình */
   const FOCUS_ATTRS = ['data-cell', 'data-total', 'data-name', 'data-target', 'data-plan', 'data-attcell', 'data-sdate', 'data-note', 'data-rv', 'data-rvtext'];
+  /** Đổi / xoá ngày của một buổi rồi vẽ lại tiêu đề */
+  function setSessionDate(sh, ses, iso) {
+    if (iso) ses.date = iso; else delete ses.date;
+    sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['sessions'], sh.sessions);
+    save(); commitUndo();
+    renderContent();
+  }
+  /** Bấm vào ngày ở tiêu đề buổi: mở lịch chọn ngày; trình duyệt không hỗ trợ thì cho gõ ngày */
+  function pickSessionDate(inp) {
+    if (!inp) return;
+    try { if (typeof inp.showPicker === 'function') { inp.showPicker(); return; } } catch (e) { /* rơi xuống cách gõ tay */ }
+    const sh = sheetData(ui.cls, ui.sheet);
+    const ses = sh.sessions.find(x => x.id === inp.dataset.sdate);
+    if (!ses) return;
+    const cur = ses.date ? ses.date.split('-').reverse().join('/') : '';
+    const v = prompt('Nhập ngày học (ngày/tháng/năm, VD 16/12/2026).\nĐể trống để xoá ngày.', cur);
+    if (v === null) return;
+    if (!v.trim()) { setSessionDate(sh, ses, ''); return; }
+    const m = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?$/.exec(v.trim());
+    if (!m) { toast('Ngày không đúng dạng ngày/tháng/năm'); return; }
+    let y = m[3] ? Number(m[3]) : new Date().getFullYear(); if (y < 100) y += 2000;
+    const d = new Date(y, Number(m[2]) - 1, Number(m[1]));
+    if (d.getDate() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1) { toast('Ngày không hợp lệ'); return; }
+    setSessionDate(sh, ses, `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`);
+  }
   function renderKeepFocus() {
     const a = document.activeElement;
     let keep = null;
@@ -2371,6 +2396,8 @@ ${sheet}</worksheet>`;
     }
     const pg = e.target.closest('[data-pg]');
     if (pg) { shiftWindow(Number(pg.dataset.pg)); return; }
+    const sd = e.target.closest && e.target.closest('.sh-date');
+    if (sd) { e.preventDefault(); pickSessionDate(sd.querySelector('input[data-sdate]')); return; }
     const kt = e.target.closest && e.target.closest('[data-kwtab]');
     if (kt) {
       e.preventDefault();
@@ -2723,9 +2750,7 @@ ${sheet}</worksheet>`;
       const sh = sheetData(ui.cls, ui.sheet);
       const ses = sh.sessions.find(x => x.id === t.dataset.sdate);
       if (ses) {
-        if (t.value) ses.date = t.value; else delete ses.date;
-        sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['sessions'], sh.sessions);
-        save();
+        setSessionDate(sh, ses, t.value);
       }
       return;
     }
