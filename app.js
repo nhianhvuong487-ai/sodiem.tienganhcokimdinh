@@ -883,7 +883,7 @@
     $('#hint').innerHTML = def.type === 'sessions'
       ? `Hàng <b>“Tổng số câu”</b>: nhập tổng số câu của bài. Ô điểm: nhập <b>số câu đúng</b> → khi rời ô sẽ tự hiện <b>điểm /10</b> (bấm lại vào ô để xem/sửa số câu đúng).
          Điểm danh, chép nghe, chép phạt: bấm 1 lần = <b>✓</b>, 2 lần = <b>✗</b>, 3 lần = xoá. <b>BTVN</b>: <b style="color:#059669">✓</b> đã làm → <b style="color:#e11d48">✗</b> chưa làm → <b style="color:#d97706">N</b> hôm trước nghỉ (không tính vào tỷ lệ) → xoá. Vắng (✗ điểm danh) thì chỉ các ô của buổi đó bôi đỏ. Nút <b>↕ Sắp xếp A→Z</b> xếp theo tên (chữ cuối của họ tên). Dùng phím <b>← → ↑ ↓</b> để di chuyển giữa các ô, <b>Enter</b> để xuống ô dưới. <b>Ctrl+Z</b> hoàn tác, <b>Ctrl+Y</b> làm lại. Đổi chỗ cột: kéo thả tiêu đề cột hoặc bấm <b>‹ ›</b>. Cuối mỗi dòng: <b>tỷ lệ làm BTVN</b> (số buổi ✓ / số buổi đã chấm) và <b>tỷ lệ đạt</b> từ mới, trọng tâm (số bài từ 5 điểm / số bài có điểm).
-         ${def.target ? '' : '<br><b>🔥 Chuỗi</b> dưới tên HS: số buổi <b>đi học</b> / <b>làm BTVN</b> liên tiếp (nối qua các tháng). Vắng hoặc ✗ BTVN thì chuỗi về 0; ô trống và N không làm đứt chuỗi. Màu lửa: <span class="streak t1"><i>🔥</i>1–2</span> <span class="streak t2"><i>🔥</i>3–4</span> <span class="streak t3"><i>🔥</i>5–9</span> <span class="streak t4"><i>🔥</i>10–19</span> <span class="streak t5"><i>🔥</i>20+</span><br>'}
+         ${def.target ? '' : '<br><b>🔥 Chuỗi</b> dưới tên HS: số buổi <b>đi học</b> / <b>làm BTVN</b> liên tiếp (chỉ tính <b>trong tháng này</b>). Vắng hoặc ✗ BTVN thì chuỗi về 0; ô trống và N không làm đứt chuỗi. Màu lửa: <span class="streak t1"><i>🔥</i>1–2</span> <span class="streak t2"><i>🔥</i>3–4</span> <span class="streak t3"><i>🔥</i>5–9</span> <span class="streak t4"><i>🔥</i>10–19</span> <span class="streak t5"><i>🔥</i>20+</span><br>'}
          ${def.target ? 'Cột <b>Điểm mục tiêu</b>: ô điểm <b>≥ mục tiêu</b> bôi xanh, <b>dưới 5</b> bôi đỏ, còn lại giữ nguyên.' : 'Điểm <b>từ 5 trở lên</b> bôi xanh, <b>dưới 5</b> bôi đỏ.'}
          <span class="legend"><span class="hit">${def.target ? 'đạt mục tiêu' : '≥ 5'}</span><span class="low">dưới 5</span><span class="abs">vắng</span></span>`
       : 'Lập kế hoạch học IELTS cho ' + esc(className(ui.cls)) + '. Dữ liệu tự lưu trên trình duyệt này.';
@@ -1096,7 +1096,7 @@
   /** Nhãn nhỏ dưới tên: BTVN đã làm / đã chấm trong sheet tháng */
   function pillHTML(sh, stId) {
     if (!isClassScore(ui.sheet)) return '';
-    let h = streakHTML(ui.cls, stId);
+    let h = streakHTML(ui.cls, stId, [ui.sheet]);
     const x = statColsOf(sh).find(y => y.def.key === 'btvn');
     if (!x) return h;
     const r = statOf(sh, stId, x.def, x.col);
@@ -1106,12 +1106,12 @@
     return h + `<span class="pill ${cls}">${txt} ${r.ok}/${r.total}</span>`;
   }
 
-  // ---------- Chuỗi 🔥: đi học liên tiếp / làm BTVN đầy đủ liên tiếp (nối qua các tháng của lớp) ----------
+  // ---------- Chuỗi 🔥: đi học liên tiếp / làm BTVN đầy đủ liên tiếp – chỉ tính trong tháng đang xem ----------
   /** {att:{cur,best}, hw:{cur,best}} — vắng / không làm thì chuỗi về 0; ô trống, "N" (hôm trước nghỉ) không tính */
-  function streakOf(cid, stId) {
+  function streakOf(cid, stId, sheetIds) {
     const r = { att: { cur: 0, best: 0 }, hw: { cur: 0, best: 0 } };
     const step = (o, v) => { if (v === true) { o.cur++; o.best = Math.max(o.best, o.cur); } else if (v === false) o.cur = 0; };
-    scoreSheetsOf(cid).forEach(m => {
+    scoreSheetsOf(cid).filter(m => sheetIds.includes(m.id)).forEach(m => {
       const sh = sheetData(cid, m.id);
       const ac = attendCol(sh), hc = sh.cols.find(isBtvnCol);
       sh.sessions.forEach(s => {
@@ -1131,8 +1131,8 @@
   /** Màu chuỗi: 1–2 xám · 3–4 cam · 5–9 đỏ · 10–19 tím · 20+ xanh */
   function streakTier(n) { return n >= 20 ? 5 : n >= 10 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : 1; }
   const STREAK_TIER_NAME = ['', 'mới bắt đầu', 'cam', 'đỏ', 'tím', 'xanh huyền thoại'];
-  function streakHTML(cid, stId) {
-    const k = streakOf(cid, stId);
+  function streakHTML(cid, stId, sheetIds) {
+    const k = streakOf(cid, stId, sheetIds);
     const one = (o, kind, lbl, what) => o.cur ? `<span class="streak t${streakTier(o.cur)}" data-kind="${kind}" title="Chuỗi ${what}: ${o.cur} buổi liên tiếp · kỷ lục ${o.best} buổi · lửa ${STREAK_TIER_NAME[streakTier(o.cur)]}"><i>🔥</i>${o.cur}<small>${lbl}</small></span>` : '';
     return one(k.att, 'att', 'đi học', 'đi học') + one(k.hw, 'hw', 'BTVN', 'làm BTVN đầy đủ');
   }
@@ -1859,7 +1859,7 @@
           <div class="rv-who"><b>${esc(st.name)}</b><small>STT ${i + 1}</small></div>
           <span class="rv-flag" ${edited ? '' : 'hidden'}>✏️ đã sửa tay</span></div>
         <div class="rv-scores">${chips}</div>
-        <div class="rv-stats">${stat('Làm BTVN', dg.btvn)}${stat('Đạt từ mới', dg.tumoi)}${stat('Đạt trọng tâm', dg.kttt)}<span class="rv-streak">${streakHTML(ui.cls, st.id)}</span></div>
+        <div class="rv-stats">${stat('Làm BTVN', dg.btvn)}${stat('Đạt từ mới', dg.tumoi)}${stat('Đạt trọng tâm', dg.kttt)}<span class="rv-streak">${streakHTML(ui.cls, st.id, [...new Set(ids.map(diligenceSheet).filter(Boolean).map(m => m.id))])}</span></div>
         <div class="rv-note"><div class="rv-note-h">🎧 Kỹ năng Nghe – Nói – Đọc – Viết</div>
           <textarea data-rv="skill" rows="2" placeholder="Ghi ngắn hoặc bấm từ khoá bên dưới…">${esc(skillText)}</textarea>
           <div class="kw-box" data-kwbox="skill">${kwChipsHTML('skill', skillText, st.id)}</div></div>
