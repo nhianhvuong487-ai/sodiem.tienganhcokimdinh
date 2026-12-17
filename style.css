@@ -733,3 +733,21 @@ main { padding: 0 22px 40px; }
 .grid .sh-date .sd-ed { font-size: .9em; opacity: .45; }
 .grid .sh-date:hover .sd-ed { opacity: 1; }
 .grid .sh-date input.sdate { pointer-events: none; }
+/* ===== Chuỗi 🔥 đi học / làm BTVN ===== */
+.streak { display: inline-flex; align-items: center; gap: 1px; margin: 1px 0 0 2px; padding: 0 .45em 0 .3em; border-radius: 999px; font-size: .74em; font-weight: 700; line-height: 1.7; white-space: nowrap; border: 1px solid transparent; }
+.streak i { font-style: normal; font-size: 1.05em; }
+.streak small { font-size: .82em; font-weight: 600; margin-left: 3px; opacity: .85; }
+.streak.t1 { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+.streak.t1 i { filter: grayscale(1) opacity(.7); }
+.streak.t2 { background: #fff1e0; color: #c2410c; border-color: #fed7aa; }
+.streak.t3 { background: #ffe4e4; color: #dc2626; border-color: #fecaca; }
+.streak.t3 i { filter: hue-rotate(-25deg) saturate(1.6); }
+.streak.t4 { background: #f3e8ff; color: #7e22ce; border-color: #e9d5ff; }
+.streak.t4 i { filter: hue-rotate(250deg) saturate(1.4); }
+.streak.t5 { background: linear-gradient(90deg, #dbeafe, #cffafe); color: #1d4ed8; border-color: #93c5fd; box-shadow: 0 0 0 2px rgba(59, 130, 246, .12); }
+.streak.t5 i { filter: hue-rotate(185deg) saturate(1.8); }
+.rv-streak { display: inline-flex; gap: 4px; align-items: center; }
+.rv-streak .streak { font-size: .82em; }
+@media print { .streak { border: 1px solid #ccc; } }
+.stu-pill { display: flex; flex-wrap: wrap; gap: 2px; max-width: 100%; }
+.stu-pill .pill, .stu-pill .streak { margin: 0; }
