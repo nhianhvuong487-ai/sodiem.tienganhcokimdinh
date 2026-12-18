@@ -883,7 +883,7 @@
     $('#hint').innerHTML = def.type === 'sessions'
       ? `Hàng <b>“Tổng số câu”</b>: nhập tổng số câu của bài. Ô điểm: nhập <b>số câu đúng</b> → khi rời ô sẽ tự hiện <b>điểm /10</b> (bấm lại vào ô để xem/sửa số câu đúng).
          Điểm danh, chép nghe, chép phạt: bấm 1 lần = <b>✓</b>, 2 lần = <b>✗</b>, 3 lần = xoá. <b>BTVN</b>: <b style="color:#059669">✓</b> đã làm → <b style="color:#e11d48">✗</b> chưa làm → <b style="color:#d97706">N</b> hôm trước nghỉ (không tính vào tỷ lệ) → xoá. Vắng (✗ điểm danh) thì chỉ các ô của buổi đó bôi đỏ. Nút <b>↕ Sắp xếp A→Z</b> xếp theo tên (chữ cuối của họ tên). Dùng phím <b>← → ↑ ↓</b> để di chuyển giữa các ô, <b>Enter</b> để xuống ô dưới. <b>Ctrl+Z</b> hoàn tác, <b>Ctrl+Y</b> làm lại. Đổi chỗ cột: kéo thả tiêu đề cột hoặc bấm <b>‹ ›</b>. Cuối mỗi dòng: <b>tỷ lệ làm BTVN</b> (số buổi ✓ / số buổi đã chấm) và <b>tỷ lệ đạt</b> từ mới, trọng tâm (số bài từ 5 điểm / số bài có điểm).
-         ${def.target ? '' : '<br><b>🔥 Chuỗi</b> dưới tên HS: số buổi <b>đi học</b> / <b>làm BTVN</b> liên tiếp (chỉ tính <b>trong tháng này</b>). Vắng hoặc ✗ BTVN thì chuỗi về 0; ô trống và N không làm đứt chuỗi. Màu lửa: <span class="streak t1"><i>🔥</i>1–2</span> <span class="streak t2"><i>🔥</i>3–4</span> <span class="streak t3"><i>🔥</i>5–7</span> <span class="streak t4"><i>🔥</i>8–9</span> <span class="streak t5"><i>🔥</i>10</span> (tối đa 10 buổi/tháng)<br>'}
+         ${def.target ? '' : '<br><b>🔥 Chuỗi</b> dưới tên HS: <b>đi học</b> = số buổi được <b style="color:#16a34a">✓</b> điểm danh trong tháng này; <b>BTVN</b> = số buổi làm BTVN liên tiếp trong tháng (✗ thì về 0; ô trống và N không làm đứt chuỗi). Màu lửa: <span class="streak t1"><i>🔥</i>1–2</span> <span class="streak t2"><i>🔥</i>3–4</span> <span class="streak t3"><i>🔥</i>5–7</span> <span class="streak t4"><i>🔥</i>8–9</span> <span class="streak t5"><i>🔥</i>10</span> (tối đa 10 buổi/tháng)<br>'}
          ${def.target ? 'Cột <b>Điểm mục tiêu</b>: ô điểm <b>≥ mục tiêu</b> bôi xanh, <b>dưới 5</b> bôi đỏ, còn lại giữ nguyên.' : 'Điểm <b>từ 5 trở lên</b> bôi xanh, <b>dưới 5</b> bôi đỏ.'}
          <span class="legend"><span class="hit">${def.target ? 'đạt mục tiêu' : '≥ 5'}</span><span class="low">dưới 5</span><span class="abs">vắng</span></span>`
       : 'Lập kế hoạch học IELTS cho ' + esc(className(ui.cls)) + '. Dữ liệu tự lưu trên trình duyệt này.';
@@ -1118,7 +1118,7 @@
         const cols = colsFor(sh, s.id);
         if (ac && cols.includes(ac)) {
           const v = getCell(sh, stId, s.id, ac.key);
-          step(r.att, isPresent(v) ? true : isAbsent(v) ? false : null);
+          if (isPresent(v)) { r.att.cur++; r.att.best = r.att.cur; }   // lửa đi học = số buổi được ✓ điểm danh trong tháng
         }
         if (hc && cols.includes(hc)) {
           const v = getCell(sh, stId, s.id, hc.key);
@@ -1135,7 +1135,7 @@
   const STREAK_TIER_NAME = ['', 'mới bắt đầu', 'cam', 'đỏ', 'tím', 'xanh – trọn tháng'];
   function streakHTML(cid, stId, sheetIds) {
     const k = streakOf(cid, stId, sheetIds);
-    const one = (o, kind, lbl, what) => o.cur ? `<span class="streak t${streakTier(o.cur)}" data-kind="${kind}" title="Chuỗi ${what}: ${o.cur}/${STREAK_MAX} buổi liên tiếp trong tháng · dài nhất ${o.best} buổi · lửa ${STREAK_TIER_NAME[streakTier(o.cur)]}"><i>🔥</i>${o.cur}<small>${lbl}</small></span>` : '';
+    const one = (o, kind, lbl, what) => o.cur ? `<span class="streak t${streakTier(o.cur)}" data-kind="${kind}" title="${kind === 'att' ? `Đi học: ${o.cur}/${STREAK_MAX} buổi được ✓ điểm danh trong tháng` : `Chuỗi ${what}: ${o.cur}/${STREAK_MAX} buổi liên tiếp trong tháng · dài nhất ${o.best} buổi`} · lửa ${STREAK_TIER_NAME[streakTier(o.cur)]}"><i>🔥</i>${o.cur}<small>${lbl}</small></span>` : '';
     return one(k.att, 'att', 'đi học', 'đi học') + one(k.hw, 'hw', 'BTVN', 'làm BTVN đầy đủ');
   }
 
