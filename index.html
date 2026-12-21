@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Quicksand:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612181000">
+  <link rel="stylesheet" href="style.css?v=202612211000">
 </head>
 <body>
   <div class="app" id="app">
@@ -25,6 +25,7 @@
           <label><span>Font</span><select id="fontSel"></select></label>
           <label><span>Cỡ chữ</span><select id="sizeSel"></select></label>
         </div>
+        <button type="button" class="btn sb-bgbtn" data-bgopen="1" title="Đổi nền trang và thanh bên"><span class="sb-ic">🎨</span><span class="sb-name">Đổi nền</span></button>
       </div>
     </aside>
     <div class="sb-overlay" id="sbOverlay"></div>
@@ -42,6 +43,7 @@
         <div class="menu-wrap">
           <button class="icon-btn" id="moreBtn" title="Thêm">⋯</button>
           <div class="menu" id="moreMenu" hidden>
+            <button data-bgopen="1">🎨 Đổi nền</button>
             <button id="printBtn">🖨 In</button>
             <button id="backupBtn" title="Lấy toàn bộ dữ liệu (chép hoặc tải file)">💾 Sao lưu</button>
             <button id="restoreBtn" title="Dán hoặc chọn file sao lưu">↺ Khôi phục</button>
@@ -164,8 +166,16 @@
 
   <input type="file" id="importFile" accept="application/json" hidden>
 
-  <script src="firebase-config.js?v=202612181000"></script>
-  <script src="app.js?v=202612181000"></script>
-  <script type="module" src="cloud.js?v=202612181000"></script>
+  <dialog id="bgDialog" class="wide bg-dialog">
+    <h3>🎨 Đổi nền</h3>
+    <p class="muted">Chọn nền cho <b>trang</b> và <b>thanh bên</b> riêng nhau. Nền chỉ lưu trên máy này, mỗi người tự chọn nền của mình.</p>
+    <div id="bgBody"></div>
+    <div class="dialog-actions"><button type="button" class="btn primary" data-bgclose="1">Xong</button></div>
+  </dialog>
+
+  <script src="firebase-config.js?v=202612211000"></script>
+  <script src="app.js?v=202612211000"></script>
+  <script src="bg.js?v=202612211000"></script>
+  <script type="module" src="cloud.js?v=202612211000"></script>
 </body>
 </html>
