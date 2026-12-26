@@ -2417,7 +2417,8 @@ ${sheet}</worksheet>`;
   }
 
   // ---------- Nhập điểm từ app Chấm Phiếu ----------
-  // App Chấm Phiếu chép vào bộ nhớ tạm một dòng JSON {type:'cham-phieu', classId, month, max, scores:[{id,name,score}]}.
+  // App Chấm Phiếu chép vào bộ nhớ tạm một dòng JSON {type:'cham-phieu', classId, month, max, scores:[{id,name,score,listen?,speak?}]}.
+  // listen / speak là điểm nghe / nói thang 10, ghi vào cột có chữ "nghe" / "nói" của tháng.
   // Ở đây dán vào, xem trước, rồi ghi vào sheet "Điểm khảo sát" đúng tháng, qua sync() như khi nhập tay (hoàn tác được).
   let cpData = null;
   function setupChamPhieu() {
@@ -2433,7 +2434,7 @@ ${sheet}</worksheet>`;
       <div id="cpBody" hidden>
         <p id="cpInfo"></p>
         <label class="field">Tháng khảo sát <select id="cpMonth"></select></label>
-        <label class="field">Cột điểm <select id="cpCol"></select></label>
+        <label class="field">Cột điểm bài làm <select id="cpCol"></select></label>
         <div id="cpList" style="max-height:38vh;overflow:auto;margin-top:10px"></div>
         <label id="cpOverLbl" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cpOver" style="width:auto"> <span id="cpOverTxt"></span></label>
       </div>
@@ -2464,17 +2465,17 @@ ${sheet}</worksheet>`;
     if (!cls) { $('#cpMsg').textContent = `Sổ điểm không có lớp “${j.className}”.`; return; }
     const list = classData(cls.id).students, max = num(j.max);
     const same = (a, b) => String(a || '').normalize('NFC').trim().toLowerCase() === String(b || '').normalize('NFC').trim().toLowerCase();
-    const rows = [], lost = [], part = [];
+    const rows = [], lost = [];
+    const ten = x => { const v = num(x); return v !== null && v >= 0 && v <= 10 ? v : null; };
     j.scores.forEach(x => {
       let st = list.find(s => s.id === x.id);
       if (!st) { const byName = list.filter(s => same(s.name, x.name)); if (byName.length === 1) st = byName[0]; }
       const v = num(x.score);
       if (!st || rows.some(r => r.st.id === st.id)) lost.push(x.name);
-      else if (x.partial) part.push(st.name);
-      else if (v !== null && v >= 0 && v <= max) rows.push({ st, v });
+      else rows.push({ st, part: !!x.partial, main: !x.partial && v !== null && v >= 0 && v <= max ? v : null, listen: ten(x.listen), speak: ten(x.speak) });
     });
-    cpData = { cid: cls.id, max, rows, lost, part };
-    $('#cpInfo').textContent = `${/^lớp/i.test(cls.name) ? cls.name : 'Lớp ' + cls.name} · ${j.exam || ''} · ${rows.length} em có điểm`;
+    cpData = { cid: cls.id, max, rows, lost };
+    $('#cpInfo').textContent = `${/^lớp/i.test(cls.name) ? cls.name : 'Lớp ' + cls.name} · ${j.exam || ''} · ${rows.length} em`;
     const sh = sheetData(cls.id, 'khaosat'), sel = $('#cpMonth');
     sel.innerHTML = '';
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
@@ -2495,32 +2496,46 @@ ${sheet}</worksheet>`;
     const def = cols.find(c => c.key === old) || cols.find(c => /bài làm/i.test(c.label)) || cols[cols.length - 1];
     if (def) sel.value = def.key;
   }
-  /** Từng em: điểm /10 đang có, điểm /10 mới, có ghi hay không */
+  /** Các cột sẽ ghi (bài làm, nghe, nói); mỗi cột: từng em có điểm cũ, điểm mới, có ghi hay không */
   function cpPlan() {
-    const sh = sheetData(cpData.cid, 'khaosat'), sid = $('#cpMonth').value, key = $('#cpCol').value;
-    const total = num(getTotal(sh, sid, key)), over = $('#cpOver').checked;
-    const used = Object.keys(sh.data).some(id => num(getCell(sh, id, sid, key)) !== null);
-    // Cột đã có điểm: giữ "Tổng số câu" của cột và quy đổi; cột còn trống: đặt tổng = điểm tối đa của bài
-    const T = used && total > 0 ? total : cpData.max;
-    return { sh, sid, key, T, setTotal: total !== T, rows: cpData.rows.map(r => {
-      const raw = getCell(sh, r.st.id, sid, key), has = num(raw) !== null;
-      const val = T === cpData.max ? r.v : Math.round(r.v / cpData.max * T * 100) / 100;
-      const same = has && num(raw) === val;
-      return { st: r.st, has, same, val, old: has ? (toTen(raw, total) ?? num(raw)) : null, neu: toTen(r.v, cpData.max), write: !same && (!has || over) };
-    }) };
+    const sh = sheetData(cpData.cid, 'khaosat'), sid = $('#cpMonth').value, over = $('#cpOver').checked;
+    const cols = colsFor(sh, sid).filter(c => c.type === 'score'), main = cols.find(c => c.key === $('#cpCol').value);
+    const want = [
+      { f: 'listen', label: 'Nghe', max: 10, col: cols.find(c => c !== main && /nghe/i.test(c.label)) },
+      { f: 'speak', label: 'Nói', max: 10, col: cols.find(c => c !== main && /nói/i.test(c.label)) },
+      { f: 'main', label: 'Bài làm', max: cpData.max, col: main },
+    ].filter(w => cpData.rows.some(r => r[w.f] !== null));
+    const parts = want.filter(w => w.col).map(w => {
+      const key = w.col.key, total = num(getTotal(sh, sid, key));
+      const used = Object.keys(sh.data).some(id => num(getCell(sh, id, sid, key)) !== null);
+      // Cột đã có điểm: giữ "Tổng số câu" của cột và quy đổi; cột còn trống: đặt tổng = điểm tối đa của phần này
+      const T = used && total > 0 ? total : w.max;
+      const cells = new Map(cpData.rows.filter(r => r[w.f] !== null).map(r => {
+        const raw = getCell(sh, r.st.id, sid, key), has = num(raw) !== null;
+        const val = T === w.max ? r[w.f] : Math.round(r[w.f] / w.max * T * 100) / 100;
+        const same = has && num(raw) === val;
+        return [r.st.id, { has, same, val, old: has ? (toTen(raw, total) ?? num(raw)) : null, neu: toTen(r[w.f], w.max), write: !same && (!has || over) }];
+      }));
+      return { key, label: w.label, T, setTotal: total !== T, cells };
+    });
+    return { sh, sid, parts, noCol: want.filter(w => !w.col).map(w => w.label) };
   }
   function cpPreview() {
     const box = $('#cpList'); box.innerHTML = '';
-    const p = $('#cpCol').value ? cpPlan() : null;
-    if (!p) { $('#cpMsg').textContent = 'Tháng này không có cột điểm nào.'; $('#cpApply').disabled = true; return; }
-    const line = (a, b, c) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:10px;padding:5px 2px;border-bottom:1px solid rgba(120,140,180,.25)'; [[a, 'flex:1'], [b, 'font-weight:700'], [c, 'flex:1;text-align:right;opacity:.75']].forEach(([t, s]) => { const x = document.createElement('span'); x.style.cssText = s; x.textContent = t; d.appendChild(x); }); box.appendChild(d); };
-    p.rows.forEach(r => line(r.st.name, fmt(r.neu), r.same ? 'đã có điểm này' : r.has ? (r.write ? `thay cho ${fmt(r.old)}` : `giữ điểm cũ ${fmt(r.old)}`) : 'điểm mới'));
-    cpData.part.forEach(n => line(n, '–', 'thiếu điểm tự luận, bỏ qua'));
+    const p = cpPlan(), all = p.parts.flatMap(x => [...x.cells.values()]);
+    const line = (a, b, c) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:10px;padding:5px 2px;border-bottom:1px solid rgba(120,140,180,.25)'; [[a, 'flex:1'], [b, 'flex:1.6;font-weight:600'], [c, 'flex:1.2;text-align:right;opacity:.75']].forEach(([t, s]) => { const x = document.createElement('span'); x.style.cssText = s; x.textContent = t; d.appendChild(x); }); box.appendChild(d); };
+    cpData.rows.forEach(r => {
+      const got = p.parts.map(x => ({ label: x.label, c: x.cells.get(r.st.id) })).filter(x => x.c), note = [];
+      got.forEach(({ label, c }) => { if (c.has && !c.same) note.push(c.write ? `${label}: thay cho ${fmt(c.old)}` : `${label}: giữ điểm cũ ${fmt(c.old)}`); });
+      if (r.part) note.push('thiếu điểm tự luận, chưa ghi bài làm');
+      if (!note.length) note.push(!got.length ? 'không có điểm để ghi' : got.every(x => x.c.same) ? 'đã có điểm này' : 'điểm mới');
+      line(r.st.name, got.map(x => `${x.label} ${fmt(x.c.neu)}`).join(' · ') || '–', note.join('; '));
+    });
     cpData.lost.forEach(n => line(n, '–', 'không tìm thấy trong lớp, bỏ qua'));
-    const clash = p.rows.filter(r => r.has && !r.same).length, n = p.rows.filter(r => r.write).length;
+    const clash = all.filter(c => c.has && !c.same).length, n = cpData.rows.filter(r => p.parts.some(x => (x.cells.get(r.st.id) || {}).write)).length;
     $('#cpOverLbl').style.display = clash ? 'flex' : 'none';
-    $('#cpOverTxt').textContent = `Ghi đè ${clash} em đã có điểm khác`;
-    $('#cpMsg').textContent = '';
+    $('#cpOverTxt').textContent = `Ghi đè ${clash} ô đã có điểm khác`;
+    $('#cpMsg').textContent = p.noCol.length ? `Tháng này không có cột cho: ${p.noCol.join(', ')}.` : '';
     $('#cpApply').textContent = n ? `Ghi điểm ${n} em` : 'Không có gì để ghi';
     $('#cpApply').disabled = !n;
   }
@@ -2530,9 +2545,9 @@ ${sheet}</worksheet>`;
     if (cfg && cfg.projectId && (!cloud || !cloudReady)) { $('#cpMsg').textContent = 'Sổ điểm chưa tải xong dữ liệu chung. Đợi vài giây rồi bấm lại.'; return; }
     commitUndo();
     const cid = cpData.cid, doc = sheetDocId(cid, 'khaosat');
-    let { sh, sid, key, T, setTotal, rows } = cpPlan();
-    rows = rows.filter(r => r.write);
-    if (!rows.length) return;
+    let { sh, sid, parts } = cpPlan();
+    parts = parts.filter(x => [...x.cells.values()].some(c => c.write));
+    if (!parts.length) return;
     ui.cls = cid; ui.sheet = 'khaosat'; ui.session = 'all'; saveUI();
     const rem = remote[COL_SHEETS + '\u0001' + doc];
     let shape = !rem || !Array.isArray(rem.sessions) || !Array.isArray(rem.cols);
@@ -2545,16 +2560,19 @@ ${sheet}</worksheet>`;
       shape = true;
     }
     if (shape) { sync(COL_SHEETS, doc, ['sessions'], sh.sessions); sync(COL_SHEETS, doc, ['cols'], sh.cols); }
-    if (setTotal || shape) {
-      if (!sh.totals[sid]) sh.totals[sid] = {};
-      sh.totals[sid][key] = T;
-      sync(COL_SHEETS, doc, ['totals', sid, key], T);
-    }
-    rows.forEach(r => writeCell(r.st.id, sid, key, r.val));
+    const done = new Set();
+    parts.forEach(x => {
+      if (x.setTotal || shape) {
+        if (!sh.totals[sid]) sh.totals[sid] = {};
+        sh.totals[sid][x.key] = x.T;
+        sync(COL_SHEETS, doc, ['totals', sid, x.key], x.T);
+      }
+      x.cells.forEach((c, stId) => { if (c.write) { writeCell(stId, sid, x.key, c.val); done.add(stId); } });
+    });
     commitUndo();
     renderAll();
     $('#cpDialog').close();
-    updateUndoButtons(`Đã ghi điểm ${rows.length} em. Bấm ↶ để hoàn tác.`);
+    updateUndoButtons(`Đã ghi điểm ${done.size} em. Bấm ↶ để hoàn tác.`);
   }
 
   // ---------- Sự kiện ----------
