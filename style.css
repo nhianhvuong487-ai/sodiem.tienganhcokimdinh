@@ -783,3 +783,47 @@ body.has-bg .rv-intro { background: rgba(238, 244, 255, .9); }
 .bg-img-ctl label { display: flex; flex-direction: column; gap: 4px; }
 .bg-img-ctl .btn { align-self: flex-start; }
 @media print { body, .sidebar { background: #fff !important; } }
+/* ===== Đăng nhập Google ===== */
+.auth-gate { display: none; }
+html.need-login .auth-gate {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 1000; padding: 16px;
+  background: radial-gradient(1200px 600px at 10% 0%, #dbeafe 0%, transparent 60%), radial-gradient(900px 500px at 100% 100%, #cffafe 0%, transparent 55%), #f5f8ff;
+}
+html.need-login body > .app, html.need-login body > dialog { visibility: hidden; }
+.auth-card { width: min(400px, 100%); background: #fff; border-radius: 24px; padding: 32px 28px; text-align: center; box-shadow: 0 30px 60px -20px rgba(30, 64, 175, .35); border: 1px solid #e5ecf7; }
+.auth-logo { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 16px; display: grid; place-items: center; font-size: 1.6em; color: #fff; background: linear-gradient(135deg, #2563eb, #06b6d4); }
+.auth-card h1 { margin: 0; font-size: 1.6em; }
+.auth-sub { margin: 2px 0 14px; color: #64748b; font-size: .9em; }
+.auth-card p { color: #475569; }
+.google-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 8px; padding: .75em 1em; border-radius: 12px; border: 1px solid #dadce0; background: #fff; font: inherit; font-weight: 600; color: #1f2937; cursor: pointer; }
+.google-btn:hover { background: #f8fafc; box-shadow: 0 2px 8px -2px rgba(15, 23, 42, .15); }
+.auth-msg { min-height: 1.2em; font-size: .88em; color: #b45309 !important; margin: 12px 0 0; }
+.auth-bypass { margin-top: 8px; font-size: .85em; }
+/* tài khoản + số người vào */
+.user-btn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); padding: 0; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; font-weight: 700; display: grid; place-items: center; }
+.user-btn img { width: 100%; height: 100%; object-fit: cover; }
+.user-btn img[hidden] { display: none; }
+.user-menu { right: 0; min-width: 220px; }
+.um-head { display: flex; flex-direction: column; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.um-head small { color: #64748b; word-break: break-all; }
+.presence-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.presence-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); margin-right: 2px; }
+.presence-btn .pr-sep { color: #cbd5e1; margin: 0 4px; }
+.presence-pop { right: 0; width: min(360px, 92vw); padding: 0; }
+.pp-head { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: .9em; }
+.pp-head span { color: #64748b; }
+.pp-list { max-height: 360px; overflow: auto; padding: 4px 0; }
+.pp-row { display: flex; align-items: center; gap: 10px; padding: 6px 12px; }
+.pp-av { position: relative; width: 32px; height: 32px; flex: 0 0 auto; border-radius: 50%; overflow: hidden; background: #e0e7ff; color: #3730a3; display: grid; place-items: center; font-weight: 700; }
+.pp-av img { width: 100%; height: 100%; object-fit: cover; }
+.pp-av.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #22c55e; }
+.pp-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.pp-who b { font-size: .9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-who i { font-weight: 400; color: #64748b; font-style: normal; }
+.pp-who small { color: #64748b; font-size: .76em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-when { text-align: right; font-size: .76em; color: #64748b; display: flex; flex-direction: column; white-space: nowrap; }
+.pp-when.on { color: #16a34a; font-weight: 600; }
+.pp-when small { font-weight: 400; color: #94a3b8; }
+.pp-empty { padding: 12px; color: #64748b; font-size: .88em; }
+@media (max-width: 900px) { .presence-btn .pr-visit { display: none; } }
+@media print { .auth-gate { display: none !important; } }
