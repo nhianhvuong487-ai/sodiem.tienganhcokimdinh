@@ -1558,7 +1558,7 @@ $('#bkPick').addEventListener('click',()=>$('#bkFile').click());
 function loadBackup(text){
   let d;try{d=JSON.parse(text)}catch(e){}
   if(!d||d.type!=='cham-phieu-backup'||![d.classes,d.exams,d.results].every(Array.isArray))return 'File này không phải bản sao lưu của Chấm Phiếu.';
-  const n=[0,0,0],okId=x=>x&&typeof x.id==='string'&&/^[\w-]{1,80}$/.test(x.id);
+  const n=[0,0,0],okId=x=>x&&typeof x.id==='string'&&/^(?!\.+$)[\w.-]{1,80}$/.test(x.id);
   try{
     const C=d.classes.filter(okId).filter(c=>!classById(c.id)).map(c=>({id:c.id,...classDoc(c)}));
     const E=d.exams.filter(okId).filter(e=>{const h=examById(e.id);return !h||isSample(h)}).map(e=>({id:e.id,...examDoc(e),curMade:Object.keys(e.keys||{}).sort()[0]}));
