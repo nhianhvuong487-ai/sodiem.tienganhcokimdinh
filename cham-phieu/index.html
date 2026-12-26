@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -133,6 +133,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 input[type=file]{display:none}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.kb{transition:background .12s,filter .12s}}
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
 
@@ -1577,7 +1578,9 @@ cloud.start();
 // allowing the camera reloads the page once: tell the person to press again
 try{const t=+sessionStorage.getItem('omr-cam');sessionStorage.removeItem('omr-cam');if(t&&Date.now()-t<120000){go('cham');setStatus('Nếu bạn vừa cho phép camera, bấm “Bắt đầu quét” lần nữa.')}}catch(e){}
 </script>
+<script src="shell.js?v=1"></script>
+<script src="../bg.js"></script>
 <script src="../firebase-config.js"></script>
-<script type="module" src="web.js"></script>
+<script type="module" src="web.js?v=2"></script>
 </body>
 </html>

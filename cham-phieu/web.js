@@ -6,7 +6,7 @@ let auth, au, fs, fdb, user = null, started = false;
 
 const btn = document.createElement('button');
 btn.className = 'btn sm'; btn.id = 'loginBtn'; btn.type = 'button'; btn.hidden = true;
-const line = document.createElement('div'); line.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
+const line = document.createElement('div'); line.style.cssText = 'display:flex;align-items:center;gap:10px';
 const sy = document.querySelector('#sync'); sy.before(line); line.append(sy, btn);
 const say = (kind, text) => setSync(kind, text);
 
