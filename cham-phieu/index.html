@@ -205,7 +205,7 @@ input[type=file]{display:none}
           <label class="f">Điểm phần trắc nghiệm<input id="fScale" type="number" min="0.25" max="1000" step="any" inputmode="decimal"></label>
           <label class="f">Điểm tự luận tối đa (0 = không có)<input id="fEssay" type="number" min="0" max="100" step="0.25" inputmode="decimal"></label>
           <label class="f" id="fCopiesLbl">Số phiếu trong PDF<input id="fCopies" type="number" min="1" max="200" value="1" inputmode="numeric"></label>
-          <label class="f" id="fEssNLbl">Số câu tự luận<input id="fEssN" type="number" min="0" max="40" step="1" inputmode="numeric"></label>
+          <label class="f" id="fEssNLbl">Số câu tự luận (mỗi câu 1 dòng)<input id="fEssN" type="number" min="0" max="40" step="1" inputmode="numeric"></label>
           <label class="f" id="fEssFromLbl">Câu tự luận bắt đầu từ số<input id="fEssFrom" type="number" min="1" max="200" step="1" inputmode="numeric"></label>
           <label class="f" id="fPagesLbl">Trang giấy viết tự luận thêm<input id="fPages" type="number" min="0" max="4" step="1" inputmode="numeric"></label>
           <label class="check full"><input type="checkbox" id="fSkill"><span>Có phần <b>nghe và nói</b> (tô đáp án nghe, điền đáp án nghe, ô điểm nghe, bảng điểm Speaking)</span></label>
@@ -655,27 +655,28 @@ async function saveFile(name,blob){
 }
 
 /* ---------- essay writing area ----------
-   Ruled lines fill what is left under the questions; extra pages carry no corner squares, so the scanner ignores them. */
+   One numbered line per essay question; what does not fit under the questions goes on extra pages.
+   With 0 questions, plain lines fill the space instead. Extra pages carry no corner squares, so the scanner ignores them. */
 const LINE=8;
 function essayArea(ex){
   if(!(ex.essay>0))return {lines:0,y:0};
-  const y=lisArea(ex).end,lines=Math.floor((276-y)/LINE);
-  return lines>=4?{lines,y}:{lines:0,y:0};
+  const y=lisArea(ex).end,n=essayN(ex),room=Math.floor((276-y)/LINE),lines=n?Math.min(n,room):room;
+  if(n>room&&(276-y)/n>=6.4)return {lines:n,y,h:(276-y)/n}; // slightly closer lines save a whole extra page
+  return lines>=(n?Math.min(n,4):4)?{lines,y}:{lines:0,y:0};
 }
-const essayPages=ex=>!(ex.essay>0)?0:ex.essayPages!=null?ex.essayPages:essayArea(ex).lines>=Math.max(8,essayN(ex))?0:1;
-// Essay questions are numbered on from the last multiple-choice question unless the teacher sets another start; they share the lines evenly.
+const essayPages=ex=>!(ex.essay>0)?0:essayN(ex)?Math.ceil((essayN(ex)-essayArea(ex).lines)/PAGE_LINES):ex.essayPages!=null?ex.essayPages:essayArea(ex).lines>=8?0:1;
+// Essay questions are numbered on from the last multiple-choice question unless the teacher sets another start.
 const essayN=ex=>ex.essayN!=null?ex.essayN:5;
 const essayFrom=ex=>ex.essayFrom||ex.numQ+1;
 const PAGE_LINES=29;
 function essayLabel(ex,k){ // k: line index counted through page 1 and the extra pages
-  const n=essayN(ex);if(!n)return null;const total=essayArea(ex).lines+essayPages(ex)*PAGE_LINES,per=Math.max(1,Math.floor(total/n)),i=k/per;
-  return Number.isInteger(i)&&i<n?essayFrom(ex)+i+'.':null;
+  return k<essayN(ex)?essayFrom(ex)+k+'.':null;
 }
-function ruled(ctx,S,y,n,ex,from=0){ // with ex: numbered essay lines
+function ruled(ctx,S,y,n,ex,from=0,h=LINE){ // with ex: numbered essay lines
   const num=ex&&essayN(ex)>0;
   ctx.save();ctx.strokeStyle='#8a8a8a';ctx.lineWidth=.2*S;ctx.setLineDash([.5*S,.9*S]);
-  for(let i=1;i<=n;i++){ctx.beginPath();ctx.moveTo((num?30:20)*S,(y+i*LINE)*S);ctx.lineTo(190*S,(y+i*LINE)*S);ctx.stroke()}
-  if(num){ctx.fillStyle='#000';ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.font=`700 ${3.2*S}px ${FONT}`;for(let i=1;i<=n;i++){const t=essayLabel(ex,from+i-1);if(t)ctx.fillText(t,28*S,(y+i*LINE-.4)*S)}}
+  for(let i=1;i<=n;i++){ctx.beginPath();ctx.moveTo((num?30:20)*S,(y+i*h)*S);ctx.lineTo(190*S,(y+i*h)*S);ctx.stroke()}
+  if(num){ctx.fillStyle='#000';ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.font=`700 ${3.2*S}px ${FONT}`;for(let i=1;i<=n;i++){const t=essayLabel(ex,from+i-1);if(t)ctx.fillText(t,28*S,(y+i*h-.4)*S)}}
   ctx.restore();
 }
 function fitText(ctx,t,x,y,w,sz,wt,S){
@@ -710,7 +711,7 @@ function drawSkillPage(ctx,ex,S,i,n,stu){
   ctx.restore();
 }
 function drawExtra(ctx,ex,S,p,stu){const n=allPages(ex);if(p<=essayPages(ex))drawEssayPage(ctx,ex,S,p,n,stu);else drawSkillPage(ctx,ex,S,p,n,stu)}
-function drawEssayPage(ctx,ex,S,i,n,stu){pageHead(ctx,ex,S,'BÀI LÀM TỰ LUẬN',i,n,stu);ruled(ctx,S,46,PAGE_LINES,ex,essayArea(ex).lines+(i-1)*PAGE_LINES)}
+function drawEssayPage(ctx,ex,S,i,n,stu){pageHead(ctx,ex,S,'BÀI LÀM TỰ LUẬN',i,n,stu);const from=essayArea(ex).lines+(i-1)*PAGE_LINES;ruled(ctx,S,46,essayN(ex)?Math.min(PAGE_LINES,essayN(ex)-from):PAGE_LINES,ex,from)}
 function pageHead(ctx,ex,S,title,i,n,stu){
   ctx.save();ctx.fillStyle='#fff';ctx.fillRect(0,0,210*S,297*S);
   const text=(t,x,y,sz,w,al)=>{ctx.font=`${w} ${sz*S}px ${FONT}`;ctx.textAlign=al||'left';ctx.textBaseline='alphabetic';ctx.fillStyle='#000';ctx.fillText(t,x*S,y*S)};
@@ -794,7 +795,7 @@ function drawSheet(ctx,ex,S,stu){
   if(ea.lines){
     text('PHẦN TỰ LUẬN',20,ea.y,3.2,700);
     text(`tối đa ${fmt(+ex.essay)} điểm`+(essayPages(ex)?' · viết tiếp ở trang sau':''),190,ea.y,2.6,500,'right','#444');
-    ruled(ctx,S,ea.y+1,ea.lines,ex);
+    ruled(ctx,S,ea.y+1,ea.lines,ex,0,ea.h);
   }
   text('Chấm Phiếu · '+ex.numQ+' câu',105,293,2.2,400,'center','#888');
   ctx.restore();
@@ -1256,7 +1257,7 @@ function onSkill(){
   fitSkill(e);persist();if($('#fPages')!==document.activeElement)$('#fPages').value=essayPages(e);totalNote();renderPreview();renderKeys();renderResults();showLast();
 }
 ['fSkill','fLmc','fLch','fLfill','fLmax','fSpeak'].forEach(id=>$('#'+id).addEventListener('input',onSkill));
-function totalNote(){renderSkillForm();fillClassSel();const e=exam();$('#totalNote').textContent=`Tổng điểm bài: ${fmt(e.scale)} trắc nghiệm`+(e.essay>0?` + ${fmt(+e.essay)} tự luận = ${fmt(e.scale+ +e.essay)}`:'')+'. '+(e.essay>0?(essayArea(e).lines?`Phiếu có ${essayArea(e).lines} dòng viết tự luận`:'Mặt phiếu không đủ chỗ viết tự luận')+(essayPages(e)?` và ${essayPages(e)} trang giấy viết thêm.`:'.'):'Nhập điểm tự luận để phiếu có phần viết tự luận.');['#fPagesLbl','#fEssNLbl','#fEssFromLbl'].forEach(q=>{$(q).hidden=!(e.essay>0)});$('#fEssFromLbl').hidden=!(e.essay>0&&essayN(e)>0);const tl=essayArea(e).lines+essayPages(e)*PAGE_LINES;if(e.essay>0&&essayN(e)>tl)$('#totalNote').textContent+=` Chỉ đủ ${tl} dòng cho ${essayN(e)} câu tự luận, hãy thêm trang giấy viết.`}
+function totalNote(){renderSkillForm();fillClassSel();const e=exam();$('#totalNote').textContent=`Tổng điểm bài: ${fmt(e.scale)} trắc nghiệm`+(e.essay>0?` + ${fmt(+e.essay)} tự luận = ${fmt(e.scale+ +e.essay)}`:'')+'. '+(e.essay>0?(essayN(e)?`Phiếu có ${essayN(e)} dòng tự luận, mỗi câu 1 dòng`+(essayPages(e)?essayArea(e).lines?', phần không đủ chỗ nằm ở trang sau.':', nằm ở trang sau.':'.'):(essayArea(e).lines?`Phiếu có ${essayArea(e).lines} dòng viết tự luận`:'Mặt phiếu không đủ chỗ viết tự luận')+(essayPages(e)?` và ${essayPages(e)} trang giấy viết thêm.`:'.')):'Nhập điểm tự luận để phiếu có phần viết tự luận.');['#fPagesLbl','#fEssNLbl','#fEssFromLbl'].forEach(q=>{$(q).hidden=!(e.essay>0)});$('#fEssFromLbl').hidden=!(e.essay>0&&essayN(e)>0);$('#fPagesLbl').hidden=!(e.essay>0&&!essayN(e))}
 function renderSheetForm(){const e=exam();[['#fName',e.name],['#fNum',e.numQ],['#fCh',e.numChoices],['#fScale',e.scale],['#fEssay',e.essay||0],['#fPages',essayPages(e)],['#fEssN',essayN(e)],['#fEssFrom',essayFrom(e)]].forEach(([q,v])=>{if($(q)!==document.activeElement||formFor!==e.id)$(q).value=v});formFor=e.id;totalNote()}
 let prevT;
 function renderPreview(){clearTimeout(prevT);prevT=setTimeout(async()=>{await fontsReady();const c=$('#sheetPrev');const k=classOf(exam()),st=k&&k.students[0]?sheetStu(k,k.students[0]):null;drawSheet(c.getContext('2d'),exam(),3,st);const e2=$('#essPrev'),n=allPages(exam());e2.hidden=!n;if(n)drawExtra(e2.getContext('2d'),exam(),3,n,st)},60)}
