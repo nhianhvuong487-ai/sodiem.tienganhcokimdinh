@@ -210,9 +210,9 @@ input[type=file]{display:none}
           <label class="f" id="fPagesLbl">Trang giấy viết tự luận thêm<input id="fPages" type="number" min="0" max="4" step="1" inputmode="numeric"></label>
           <label class="check full"><input type="checkbox" id="fSkill"><span>Có phần <b>nghe và nói</b> (tô đáp án nghe, điền đáp án nghe, ô điểm nghe, bảng điểm Speaking)</span></label>
           <div class="fields full" id="skillBox" hidden>
+            <label class="f">Số câu nghe điền<input id="fLfill" type="number" min="0" max="20" inputmode="numeric"></label>
             <label class="f">Số câu nghe tô<input id="fLmc" type="number" min="0" max="40" inputmode="numeric"></label>
             <label class="f">Phương án câu nghe<select id="fLch"><option value="2">2 (A–B)</option><option value="3">3 (A–C)</option><option value="4">4 (A–D)</option></select></label>
-            <label class="f">Số câu nghe điền<input id="fLfill" type="number" min="0" max="20" inputmode="numeric"></label>
             <label class="f">Điểm nghe tối đa<input id="fLmax" type="number" min="0.25" max="100" step="any" inputmode="decimal"></label>
             <label class="check full"><input type="checkbox" id="fSpeak"><span>In trang bảng điểm Speaking (thang 10, có chỗ ghi nhận xét)</span></label>
             <p class="muted small full" id="skillNote"></p>
@@ -258,9 +258,9 @@ input[type=file]{display:none}
     <div class="card" id="lisCard" hidden>
       <div class="row" style="justify-content:space-between"><h2>Đáp án nghe</h2><span class="muted small" id="lisCount"></span></div>
       <p class="muted small">Dùng chung cho mọi mã đề.</p>
-      <div class="keygrid" id="lisGrid"></div>
       <label class="f" id="fillKeyLbl">Đáp án câu nghe điền (mỗi dòng một câu, để cô đối chiếu khi chấm)
         <textarea id="fillKey" rows="5" style="font-family:var(--font)"></textarea></label>
+      <div class="keygrid" id="lisGrid"></div>
       <p class="muted small" id="fillKeyNote">Máy tự chấm câu tô. Câu điền là chữ viết tay nên máy không đọc: cô chấm trên giấy rồi gõ số câu điền đúng sau khi quét, app tự tính điểm nghe.</p>
     </div>
     <div class="card" id="keyCard">
@@ -366,14 +366,15 @@ const LROW=5.6;
 function lisArea(ex){
   const s=ex.skill,R=layout(ex.numQ,ex.numChoices).R;let y=114+(R-1)*5.6+BR+8;
   if(!s||!(s.mc+s.fill))return {top:y,end:y,q:[],lines:[],maxMc:0,over:false};
-  const top=y,y0=y+10,maxRows=Math.max(0,Math.floor((274-y0)/LROW)+1),mc=Math.min(s.mc,maxRows*4),rows=mc?Math.min(Math.max(Math.ceil(mc/4),Math.min(mc,5,maxRows)),maxRows):0,q=[];
-  for(let i=0;i<mc;i++){const col=Math.floor(i/rows),row=i%rows,colX=20+col*45,qy=y0+row*LROW;q.push({n:i+1,colX,y:qy,ch:Array.from({length:s.ch},(_,c)=>({x:colX+12+c*6.5,y:qy}))})}
-  let end=mc?y0+(rows-1)*LROW+BR:top+1;
-  const fr=Math.ceil(s.fill/2),fy=end+9,over=fr>0&&fy+(fr-1)*8>276;
-  const lines=over?[]:fillLines(s,fy);if(lines.length)end=fy+(fr-1)*8;
-  return {top,end:end+9,q,lines,maxMc:maxRows*4,over};
+  // written answers first (questions 1…fill), bubbles after them; if both do not fit, the written part moves to the extra page
+  const top=y,q=[],fr=Math.ceil(s.fill/2),fEnd=y+9+(fr-1)*8,room=y0=>Math.max(0,Math.floor((274-y0)/LROW)+1);
+  const over=fr>0&&(fEnd>276||(s.mc>0&&room(fEnd+10)*4<s.mc)),lines=fr&&!over?fillLines(s,y+9):[];
+  const y0=lines.length?fEnd+10:y+10,maxRows=room(y0),mc=Math.min(s.mc,maxRows*4),rows=mc?Math.min(Math.max(Math.ceil(mc/4),Math.min(mc,5,maxRows)),maxRows):0;
+  for(let i=0;i<mc;i++){const col=Math.floor(i/rows),row=i%rows,colX=20+col*45,qy=y0+row*LROW;q.push({n:s.fill+i+1,colX,y:qy,ch:Array.from({length:s.ch},(_,c)=>({x:colX+12+c*6.5,y:qy}))})}
+  const end=mc?y0+(rows-1)*LROW+BR:lines.length?fEnd:top+1;
+  return {top,y0,end:end+9,q,lines,maxMc:room(y+10)*4,over};
 }
-function fillLines(s,y){const h=Math.ceil(s.fill/2);return Array.from({length:s.fill},(_,i)=>({n:s.mc+i+1,x:20+(i<h?0:87),y:y+(i%h)*8}))}
+function fillLines(s,y){const h=Math.ceil(s.fill/2);return Array.from({length:s.fill},(_,i)=>({n:i+1,x:20+(i<h?0:87),y:y+(i%h)*8}))}
 const skillPage=ex=>{const s=ex.skill;return s&&(s.speak||lisArea(ex).over)?1:0};
 const allPages=ex=>essayPages(ex)+skillPage(ex);
 const newSkill=()=>({mc:5,ch:4,fill:5,max:10,speak:10,key:'-----',fillKey:''});
@@ -693,7 +694,7 @@ function drawSkillPage(ctx,ex,S,i,n,stu){
   const s=ex.skill,over=lisArea(ex).over;pageHead(ctx,ex,S,over?(s.speak?'LISTENING & SPEAKING':'LISTENING'):'SPEAKING',i,n,stu);
   ctx.save();let y=54;
   const text=(t,x,yy,sz,w,al)=>{ctx.font=`${w} ${sz*S}px ${FONT}`;ctx.textAlign=al||'left';ctx.textBaseline='alphabetic';ctx.fillStyle='#000';ctx.fillText(t,x*S,yy*S)};
-  if(over){text(`LISTENING · điền đáp án (câu ${s.mc+1}–${s.mc+s.fill})`,20,y,3.2,700);drawFillLines(ctx,S,fillLines(s,y+9));y+=9+Math.ceil(s.fill/2)*8+4}
+  if(over){text(`LISTENING · điền đáp án (câu 1–${s.fill})`,20,y,3.2,700);drawFillLines(ctx,S,fillLines(s,y+9));y+=9+Math.ceil(s.fill/2)*8+4}
   if(s.speak){
     if(over){text('SPEAKING',20,y,3.6,700);y+=4}else y-=4;
     const X=[20,62,162,190],h=9,rows=[['Criteria','Description','Points'],...RUBRIC.map(([a,b])=>[a,b,'……/2']),['TOTAL','','……/10']];
@@ -786,8 +787,8 @@ function drawSheet(ctx,ex,S,stu){
   const la=lisArea(ex);
   if(la.q.length||la.lines.length){
     const s=ex.skill;text('PHẦN NGHE',20,la.top,3.2,700);
-    text((s.mc?`câu 1–${s.mc}: tô đáp án`:'')+(s.mc&&s.fill?' · ':'')+(s.fill?`câu ${s.mc+1}–${s.mc+s.fill}: điền đáp án`+(la.over?' ở trang sau':''):''),190,la.top,2.6,500,'right','#444');
-    [...new Set(la.q.map(q=>q.colX))].forEach(x=>{for(let k=0;k<s.ch;k++)text(LET[k],x+12+k*6.5,la.top+5.6,2.8,700,'center')});
+text([s.fill?`câu 1–${s.fill}: điền đáp án`+(la.over?' ở trang sau':''):'',s.mc?`câu ${s.fill+1}–${s.fill+s.mc}: tô đáp án`:''].filter(Boolean).join(' · '),190,la.top,2.6,500,'right','#444');
+    [...new Set(la.q.map(q=>q.colX))].forEach(x=>{for(let k=0;k<s.ch;k++)text(LET[k],x+12+k*6.5,la.y0-4.4,2.8,700,'center')});
     la.q.forEach(q=>{text(String(q.n),q.colX+8,q.y+1.1,3,700,'right');q.ch.forEach((p,k)=>bubble(p.x,p.y,LET[k]))});
     drawFillLines(ctx,S,la.lines);
   }
@@ -939,7 +940,7 @@ function grade(R,ex){
   for(let i=0;i<L.lis.length;i++)la+=pick(nq+9+i);
   const readDigits=(from,n)=>{let s='';for(let i=0;i<n;i++){const f=filledIdx(from+i);s+=f.length===1?String(f[0]):f.length?'?':'_'}return s};
   const sbd=readDigits(nq,6),made=readDigits(nq+6,3);
-  crossed.forEach(c=>{c.label=c.g<nq?`câu ${c.g+1} bỏ ${LET[c.i]}`:c.g>=nq+9?`câu nghe ${c.g-nq-8} bỏ ${LET[c.i]}`:c.g<nq+6?`SBD bỏ số ${c.i}`:`mã đề bỏ số ${c.i}`});
+  crossed.forEach(c=>{c.label=c.g<nq?`câu ${c.g+1} bỏ ${LET[c.i]}`:c.g>=nq+9?`câu nghe ${ex.skill.fill+c.g-nq-8} bỏ ${LET[c.i]}`:c.g<nq+6?`SBD bỏ số ${c.i}`:`mã đề bỏ số ${c.i}`});
   return {answers,la,sbd,made,thr,L,crossed};
 }
 // full pipeline on any drawable source
@@ -989,7 +990,7 @@ function ansHtml(rec){
     if(i%10===9)h+=' ';
   }
   const ex=examById(rec.examId),lk=ex&&ex.skill&&ex.skill.key;
-  if(rec.la&&ex&&ex.skill){h+='<br>Nghe: ';for(let i=0;i<rec.la.length;i++){const a=rec.la[i],k=lk&&LET.includes(lk[i])?lk[i]:null;h+=`<span class="${!k?'':a===k?'c':(a==='-'||a==='*')?'e':'w'}" title="Câu nghe ${i+1}${k?' · đáp án '+k:''}">${a}</span>`}}
+  if(rec.la&&ex&&ex.skill){h+='<br>Nghe: ';for(let i=0;i<rec.la.length;i++){const a=rec.la[i],k=lk&&LET.includes(lk[i])?lk[i]:null;h+=`<span class="${!k?'':a===k?'c':(a==='-'||a==='*')?'e':'w'}" title="Câu nghe ${ex.skill.fill+i+1}${k?' · đáp án '+k:''}">${a}</span>`}}
   return h;
 }
 let last=null;
@@ -1326,11 +1327,11 @@ function renderLisKey(){
   const e=exam(),s=e.skill;$('#lisCard').hidden=!s||!(s.mc+s.fill);if($('#lisCard').hidden)return;
   $('#lisCount').textContent=s.mc?`Đã nhập ${(s.key||'').split('').filter(c=>LET.includes(c)).length}/${s.mc} câu tô`:'';
   const g=$('#lisGrid');g.innerHTML='';
-  for(let i=0;i<s.mc;i++){const row=document.createElement('div');row.className='krow';const n=document.createElement('span');n.className='n';n.textContent=i+1;row.appendChild(n);
-    for(let c=0;c<s.ch;c++){const b=document.createElement('button');b.className='kb';b.textContent=LET[c];b.setAttribute('aria-pressed',s.key[i]===LET[c]);b.setAttribute('aria-label',`Câu nghe ${i+1} đáp án ${LET[c]}`);
+  for(let i=0;i<s.mc;i++){const row=document.createElement('div');row.className='krow';const n=document.createElement('span');n.className='n';n.textContent=s.fill+i+1;row.appendChild(n);
+    for(let c=0;c<s.ch;c++){const b=document.createElement('button');b.className='kb';b.textContent=LET[c];b.setAttribute('aria-pressed',s.key[i]===LET[c]);b.setAttribute('aria-label',`Câu nghe ${s.fill+i+1} đáp án ${LET[c]}`);
       b.onclick=()=>{const k=e.skill.key.split('');k[i]=k[i]===LET[c]?'-':LET[c];e.skill.key=k.join('');persist();renderLisKey();if(last)showLast();renderResults()};row.appendChild(b)}
     g.appendChild(row)}
-  $('#fillKeyLbl').hidden=$('#fillKeyNote').hidden=!s.fill;const t=$('#fillKey');t.placeholder=Array.from({length:Math.min(3,s.fill)},(_,i)=>`${s.mc+i+1}. …`).join('\n');if(document.activeElement!==t)t.value=s.fillKey||'';
+  $('#fillKeyLbl').hidden=$('#fillKeyNote').hidden=!s.fill;const t=$('#fillKey');t.placeholder=Array.from({length:Math.min(3,s.fill)},(_,i)=>`${i+1}. …`).join('\n');if(document.activeElement!==t)t.value=s.fillKey||'';
 }
 $('#fillKey').addEventListener('input',e=>{const x=exam();if(x.skill){x.skill.fillKey=e.target.value;persist()}});
 function renderKeys(){renderLisKey();
