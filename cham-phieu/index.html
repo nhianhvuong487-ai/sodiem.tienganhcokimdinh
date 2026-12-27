@@ -203,7 +203,7 @@ input[type=file]{display:none}
           <label class="f">Số câu (1–120)<input id="fNum" type="number" min="1" max="120" inputmode="numeric"></label>
           <label class="f">Số phương án<select id="fCh"><option value="4">4 (A–D)</option><option value="5">5 (A–E)</option></select></label>
           <label class="f">Điểm phần trắc nghiệm<input id="fScale" type="number" min="0.25" max="1000" step="any" inputmode="decimal"></label>
-          <label class="f">Điểm tự luận tối đa (0 = không có)<input id="fEssay" type="number" min="0" max="100" step="0.25" inputmode="decimal"></label>
+          <label class="f">Điểm tự luận tối đa (0 = không có)<input id="fEssay" type="number" min="0" max="100" step="0.05" inputmode="decimal"></label>
           <label class="f" id="fCopiesLbl">Số phiếu trong PDF<input id="fCopies" type="number" min="1" max="200" value="1" inputmode="numeric"></label>
           <label class="f" id="fEssNLbl">Số câu tự luận (mỗi câu 1 dòng)<input id="fEssN" type="number" min="0" max="40" step="1" inputmode="numeric"></label>
           <label class="f" id="fEssFromLbl">Câu tự luận bắt đầu từ số<input id="fEssFrom" type="number" min="1" max="200" step="1" inputmode="numeric"></label>
@@ -289,9 +289,9 @@ input[type=file]{display:none}
         <div class="cam"><video id="video" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
         <div class="hud" id="hud" aria-live="polite" hidden><b id="hudScore"></b><span id="hudText"></span>
           <label id="hudStuLbl" hidden>Học sinh <select id="hudStu"></select></label>
-          <label id="hudEssLbl" hidden>Điểm tự luận <input id="hudEss" type="number" min="0" step="0.25" inputmode="decimal" placeholder="—"></label>
+          <label id="hudEssLbl" hidden>Điểm tự luận <input id="hudEss" type="number" min="0" step="0.05" inputmode="decimal" placeholder="—"></label>
           <label id="hudFillLbl" hidden><span>Nghe điền đúng</span> <input id="hudFill" type="number" min="0" step="0.5" inputmode="decimal" placeholder="—"></label>
-          <label id="hudSpeakLbl" hidden>Điểm nói <input id="hudSpeak" type="number" min="0" max="10" step="0.25" inputmode="decimal" placeholder="—"></label></div>
+          <label id="hudSpeakLbl" hidden>Điểm nói <input id="hudSpeak" type="number" min="0" max="10" step="0.05" inputmode="decimal" placeholder="—"></label></div>
       </div>
       <div class="row" id="camCtl" hidden>
         <button class="btn" id="grabBtn">Chấm ngay</button>
@@ -311,9 +311,9 @@ input[type=file]{display:none}
             <span class="muted" id="resNameLbl">Họ tên</span><input id="resName" maxlength="60" placeholder="(không bắt buộc)" style="width:100%;font-family:var(--font)">
             <span class="muted">Số báo danh</span><input id="resSbd" maxlength="6" inputmode="numeric" placeholder="không tô">
             <span class="muted">Mã đề</span><input id="resMade" maxlength="3" inputmode="numeric" placeholder="tự nhận">
-            <span class="muted" id="resEssayLbl">Điểm tự luận</span><input id="resEssay" type="number" min="0" step="0.25" inputmode="decimal" placeholder="chưa có">
+            <span class="muted" id="resEssayLbl">Điểm tự luận</span><input id="resEssay" type="number" min="0" step="0.05" inputmode="decimal" placeholder="chưa có">
             <span class="muted" id="resFillLbl">Nghe điền đúng</span><input id="resFill" type="number" min="0" step="0.5" inputmode="decimal" placeholder="chưa có">
-            <span class="muted" id="resSpeakLbl">Điểm nói</span><input id="resSpeak" type="number" min="0" max="10" step="0.25" inputmode="decimal" placeholder="chưa có">
+            <span class="muted" id="resSpeakLbl">Điểm nói</span><input id="resSpeak" type="number" min="0" max="10" step="0.05" inputmode="decimal" placeholder="chưa có">
           </div>
           <div class="ansline" id="resAns"></div>
           <p class="muted small">Xanh: đúng · Đỏ: sai · Vòng cam: đáp án đúng bị bỏ sót · <b>*</b> tô nhiều ô · <b>–</b> bỏ trống · Khung tím: ô học sinh gạch chéo, máy đã bỏ. Sửa SBD/Mã đề nếu đọc sai, kết quả tự cập nhật.</p>
@@ -613,7 +613,7 @@ function scoreOf(r){
   const essayMax=+ex.essay||0,essay=essayMax&&r.essay!=null&&r.essay!==''?Math.min(+r.essay,essayMax):null;
   const k=keyFor(ex,r.made,r.answers);if(!k)return {noKey:true,total:ex.numQ,essay,essayMax};
   const c=countRight(r.answers,k.key,ex.numQ),tn=round2(c*ex.scale/ex.numQ);
-  return {correct:c,total:ex.numQ,tn,essay,essayMax,score:round2(tn+(essay||0)),max:ex.scale+essayMax,key:k.key,usedMade:k.made,guessed:!!k.guessed};
+  return {correct:c,total:ex.numQ,tn,essay,essayMax,score:round2(tn+(essay||0)),max:round2(ex.scale+essayMax),key:k.key,usedMade:k.made,guessed:!!k.guessed};
 }
 
 // Listening = (bubbles right + written answers right) / all listening questions, scaled. null while something is still missing.
@@ -1018,7 +1018,7 @@ function showLast(){
   $('#resName').hidden=$('#resNameLbl').hidden=hasCls&&!!stuOf(rec);
   $('#resAns').innerHTML=ansHtml(rec);
 }
-const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(2).replace(/0$/,'');
+const fmt=n=>String(round2(n));
 
 /* ---------- handling a scanned sheet ---------- */
 let beepCtx;
@@ -1267,8 +1267,8 @@ function onSheetChange(){
   e.name=$('#fName').value.trim()||'Bài kiểm tra';
   const n=Math.round(+$('#fNum').value);if(n>=1&&n<=120)e.numQ=n;
   e.numChoices=+$('#fCh').value;
-  const s=+$('#fScale').value;if(s>0)e.scale=s;
-  const es=+String($('#fEssay').value).replace(',','.');if(es>=0&&es<=100)e.essay=Math.round(es*4)/4;
+  const s=+String($('#fScale').value).replace(',','.');if(s>0)e.scale=round2(s)||e.scale;
+  const es=+String($('#fEssay').value).replace(',','.');if(es>=0&&es<=100)e.essay=round2(es);
   const act=document.activeElement,whole=(q,a,b)=>{const v=$(q).value,x=Math.round(+v);return v!==''&&x>=a&&x<=b?x:null};
   if(act===$('#fEssN')){const v=whole('#fEssN',0,40);if(v!=null)e.essayN=v}
   if(act===$('#fEssFrom')){const v=whole('#fEssFrom',1,200);if(v!=null)e.essayFrom=v}else $('#fEssFrom').value=essayFrom(e);
@@ -1377,7 +1377,7 @@ let sentFor=null;
 function scoreParcel(e,cls){
   const rows=store.results.filter(r=>r.examId===e.id).sort((a,b)=>b.time-a.time),mo=/tháng\s*(\d{1,2})/i.exec(e.name),m=mo&&+mo[1]>=1&&+mo[1]<=12?+mo[1]:new Date().getMonth()+1;
   const scores=[];cls.students.forEach(s=>{const r=rows.find(r=>r.stu===s.id),sc=r&&scoreOf(r);if(sc&&!sc.noKey)scores.push({id:s.id,name:s.name,score:sc.score,...(sc.essayMax&&sc.essay==null?{partial:true}:{}),...(k=>k?{...(k.listen==null?{}:{listen:round2(k.listen/k.s.max*10)}),...(k.speak==null?{}:{speak:k.speak})}:{})(skillOf(r))})});
-  return {type:'cham-phieu',v:1,classId:cls.id,className:cls.name,exam:e.name,month:m,max:e.scale+(+e.essay||0),scores};
+  return {type:'cham-phieu',v:1,classId:cls.id,className:cls.name,exam:e.name,month:m,max:round2(e.scale+(+e.essay||0)),scores};
 }
 $('#sendScores').addEventListener('click',async()=>{
   const e=exam(),cls=classOf(e);if(!cls)return;
@@ -1402,7 +1402,7 @@ function renderResults(){
   const miss=lines.filter(l=>!l.r).length;$('#copyScores').hidden=$('#sendScores').hidden=!cls||!rows.length;if(sentFor!==e.id)$('#sendBox').hidden=true;
   $('#resTitle').textContent=(cls?`${cls.name} · đã chấm ${cls.students.length-miss}/${cls.students.length} em`:`Kết quả · ${rows.length} bài`);body.innerHTML='';
   const scores=[];
-  const hasEss=e.essay>0,maxPts=e.scale+(hasEss?+e.essay:0);
+  const hasEss=e.essay>0,maxPts=round2(e.scale+(hasEss?+e.essay:0));
   const sk=e.skill,hasLis=!!sk&&sk.mc+sk.fill>0,hasSpk=!!sk&&sk.speak>0,extra=(hasLis?2:0)+(hasSpk?1:0);
   document.querySelectorAll('.essCol').forEach(x=>x.hidden=!hasEss);document.querySelectorAll('.lisCol').forEach(x=>x.hidden=!hasLis);document.querySelectorAll('.spkCol').forEach(x=>x.hidden=!hasSpk);$('#totTh').textContent=sk?'Bài làm':'Tổng';
   lines.forEach(({r,s,n})=>{
@@ -1417,13 +1417,13 @@ function renderResults(){
     if(r.example){const t=document.createElement('span');t.className='tag';t.textContent='ví dụ';sb.append(' ',t)}
     const md=td(sc&&sc.usedMade?sc.usedMade:(r.made||'—'),'num');if(sc&&sc.guessed){md.title='Không đọc được mã đề — máy tự nhận';md.append('*')}
     if(sc&&!sc.noKey){td(`${sc.correct}/${sc.total}`,'num');td(fmt(sc.tn),'num')}else{td('—','num');td('chưa có đáp án')}
-    if(hasEss){const inp=document.createElement('input');inp.type='number';inp.min=0;inp.max=e.essay;inp.step=.25;inp.inputMode='decimal';inp.placeholder='—';
+    if(hasEss){const inp=document.createElement('input');inp.type='number';inp.min=0;inp.max=e.essay;inp.step=.05;inp.inputMode='decimal';inp.placeholder='—';
       inp.value=r.essay==null?'':r.essay;inp.style.cssText='width:76px;padding:4px 6px;font-family:var(--mono)';inp.setAttribute('aria-label','Điểm tự luận SBD '+(r.sbd||r.name||''));
       inp.onchange=()=>{const cur=store.results.find(x=>x.id===r.id);if(!cur)return;cur.essay=essayVal(inp.value,e);cur.example=false;persist();renderResults();if(last&&last.rec.id===r.id)showLast()};td(inp)}
     if(sc&&!sc.noKey){scores.push(sc.score/maxPts);
       const p=document.createElement('span');const f=sc.score/maxPts;p.className='pill '+(f>=.8?'hi':f>=.5?'mid':'lo');p.textContent=fmt(sc.score);td(p)}
     else td('—','num');
-    const mark=(f,max,lbl)=>{const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.step=f==='fill'?.5:.25;i.inputMode='decimal';i.placeholder='—';i.value=r[f]==null?'':r[f];i.style.cssText='width:76px;padding:4px 6px;font-family:var(--mono)';i.setAttribute('aria-label',lbl+' '+(r.name||r.sbd||''));i.onchange=()=>setMark(r.id,f,i.value);return i};
+    const mark=(f,max,lbl)=>{const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.step=f==='fill'?.5:.05;i.inputMode='decimal';i.placeholder='—';i.value=r[f]==null?'':r[f];i.style.cssText='width:76px;padding:4px 6px;font-family:var(--mono)';i.setAttribute('aria-label',lbl+' '+(r.name||r.sbd||''));i.onchange=()=>setMark(r.id,f,i.value);return i};
     if(sk){const k=skillOf(r);
       if(hasLis){td(sk.fill?mark('fill',sk.fill,'Số câu nghe điền đúng của'):'—');const c=td(k.listen!=null?fmt(k.listen):'—','num');if(sk.mc){const m=document.createElement('div');m.className='muted small';m.textContent=k.hasKey?`tô ${k.right}/${sk.mc}`:'chưa có đáp án';c.appendChild(m)}}
       if(hasSpk)td(mark('speak',sk.speak,'Điểm nói của'))}
