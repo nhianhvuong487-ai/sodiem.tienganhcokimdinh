@@ -733,6 +733,13 @@
     ui.sessStart[sessKey()] = Math.max(0, Math.min(w.start + dir * pp, sh.sessions.length - pp));
     saveUI(); renderContent();
   }
+  /** Nhảy tới trang cuối (vừa thêm buổi / tháng mới) */
+  function shiftWindowToEnd() {
+    const sh = sheetData(ui.cls, ui.sheet);
+    if (!ui.sessStart) ui.sessStart = {};
+    ui.sessStart[sessKey()] = Math.max(0, sh.sessions.length - perPage());
+    saveUI(); renderContent();
+  }
   /** Thanh chuyển trang buổi phía trên bảng */
   function renderPager() {
     const el = $('#pager');
@@ -860,7 +867,7 @@
         <button class="btn" id="sortNames" title="Sắp xếp theo tên (chữ cuối của họ tên), ví dụ “Thu An” xếp theo “An”">↕ Sắp xếp A→Z</button>
         <button class="btn soft" id="addCol">+ Thêm cột</button>
         <button class="btn soft" id="delCol">− Xoá cột</button>
-        <button class="btn soft" id="addSession">+ Thêm buổi</button>`;
+        <button class="btn soft" id="addSession">${def.target ? '+ Thêm tháng' : '+ Thêm buổi'}</button>`;
       void sh;
     } else if (def.type === 'review') {
       const ks = sheetData(ui.cls, 'khaosat');
@@ -2191,6 +2198,23 @@
 
   function addSession() {
     const sh = sheetData(ui.cls, ui.sheet);
+    if (sheetDef(ui.sheet).target) {
+      // Điểm khảo sát: mỗi cột lớn là 1 tháng → gợi ý tháng tiếp theo
+      const last = sh.sessions.length ? monthNo(sessionLabel(sh, sh.sessions[sh.sessions.length - 1].id)) : null;
+      const next = last === null ? new Date().getMonth() + 1 : last % 12 + 1;
+      const name = prompt('Tên tháng khảo sát mới:', 'Tháng ' + next);
+      if (!name || !name.trim()) return;
+      if (sh.sessions.some(x => (x.name || '').trim().toLowerCase() === name.trim().toLowerCase()) &&
+          !confirm(`Điểm khảo sát đã có “${name.trim()}”. Vẫn thêm tháng trùng tên?`)) return;
+      sh.sessions.push({ id: 's' + uid(), name: name.trim() });
+      sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['sessions'], sh.sessions);
+      sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['cols'], sh.cols);
+      save();
+      renderToolbar();
+      renderContent();
+      shiftWindowToEnd();
+      return;
+    }
     sh.sessions.push({ id: 's' + uid() });
     sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['sessions'], sh.sessions);
     sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['cols'], sh.cols);
