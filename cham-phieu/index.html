@@ -116,6 +116,8 @@ td select.stu{display:block;font-size:13px;padding:4px 6px;margin-bottom:3px;max
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+td.miss{white-space:normal;min-width:170px;max-width:260px;font-size:13px;line-height:1.5}
+.missbox{margin-top:8px;font-size:14px;line-height:1.55;font-weight:600}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:999px;background:var(--warn-bg);color:var(--warn)}
 .pill{font:700 13px var(--mono);padding:2px 8px;border-radius:999px}
@@ -315,7 +317,7 @@ input[type=file]{display:none}
             <span class="muted" id="resFillLbl">Nghe điền đúng</span><input id="resFill" type="number" min="0" step="0.5" inputmode="decimal" placeholder="chưa có">
             <span class="muted" id="resSpeakLbl">Điểm nói</span><input id="resSpeak" type="number" min="0" max="10" step="0.05" inputmode="decimal" placeholder="chưa có">
           </div>
-          <div class="ansline" id="resAns"></div>
+          <div class="missbox" id="resMiss"></div><div class="ansline" id="resAns"></div>
           <p class="muted small">Xanh: đúng · Đỏ: sai · Vòng cam: đáp án đúng bị bỏ sót · <b>*</b> tô nhiều ô · <b>–</b> bỏ trống · Khung tím: ô học sinh gạch chéo, máy đã bỏ. Sửa SBD/Mã đề nếu đọc sai, kết quả tự cập nhật.</p>
         </div>
       </div>
@@ -333,7 +335,7 @@ input[type=file]{display:none}
         <div class="row"><button class="btn primary sm" id="sendScores">Đưa điểm vào Sổ điểm</button><button class="btn sm" id="dlCsv">Tải CSV (Excel)</button><button class="btn sm" id="copyScores">Chép tên và điểm</button><button class="btn danger sm" id="clearRes">Xoá tất cả</button></div></div>
       <div class="note" id="sendBox" hidden><p id="sendMsg"></p><textarea id="sendText" rows="3" style="width:100%;margin-top:8px" readonly aria-label="Mã điểm để dán vào Sổ điểm"></textarea></div>
       <div class="stats" id="stats"></div>
-      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>SBD / Họ tên</th><th>Mã đề</th><th>Đúng</th><th>TN</th><th class="essCol">Tự luận</th><th id="totTh">Tổng</th><th class="lisCol">Nghe điền đúng</th><th class="lisCol">Điểm nghe</th><th class="spkCol">Điểm nói</th><th>Lúc</th><th></th></tr></thead><tbody id="resBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>SBD / Họ tên</th><th>Mã đề</th><th>Đúng</th><th>Câu sai</th><th>TN</th><th class="essCol">Tự luận</th><th id="totTh">Tổng</th><th class="lisCol">Nghe điền đúng</th><th class="lisCol">Điểm nghe</th><th class="spkCol">Điểm nói</th><th>Lúc</th><th></th></tr></thead><tbody id="resBody"></tbody></table></div>
     </div>
   </section>
 </main>
@@ -623,6 +625,18 @@ function skillOf(r){
   const n=s.mc+s.fill,hasKey=!s.mc||/[A-E]/.test(s.key||''),right=s.mc?countRight(r.la||'',s.key||'',s.mc):0,fill=r.fill==null?null:Math.min(+r.fill,s.fill);
   const ready=n>0&&hasKey&&(!s.mc||r.la!=null)&&(!s.fill||fill!=null);
   return {s,n,hasKey,right,fill,listen:ready?round2((right+(s.fill?fill:0))/n*s.max):null,speak:s.speak&&r.speak!=null?Math.min(+r.speak,s.speak):null};
+}
+// Question numbers a pupil lost: wrong (two bubbles count as wrong), left blank, and questions the key does not cover yet.
+function missOf(r){
+  const ex=examById(r.examId),sc=ex&&scoreOf(r),s=ex&&ex.skill;if(!ex)return null;
+  const pick=(ans,key,n,from)=>{const o={wrong:[],blank:[],noKey:[]};for(let i=0;i<n;i++){const a=ans[i]||'-',k=key[i];if(!k||!LET.includes(k))o.noKey.push(from+i);else if(a==='-')o.blank.push(from+i);else if(a!==k)o.wrong.push(from+i)}return o};
+  return {q:sc&&!sc.noKey?pick(r.answers,sc.key,ex.numQ,1):null,lis:s&&s.mc&&r.la!=null&&/[A-E]/.test(s.key||'')?pick(r.la,s.key,s.mc,s.fill+1):null};
+}
+function missLines(r){
+  const m=missOf(r),out=[],j=a=>a.join(', ');if(!m)return out;
+  if(m.q){if(m.q.wrong.length)out.push('Sai câu '+j(m.q.wrong));if(m.q.blank.length)out.push('Bỏ trống câu '+j(m.q.blank));if(m.q.noKey.length)out.push('Chưa có đáp án câu '+j(m.q.noKey));if(!out.length)out.push('Đúng hết')}
+  if(m.lis){if(m.lis.wrong.length)out.push('Nghe sai câu '+j(m.lis.wrong));if(m.lis.blank.length)out.push('Nghe bỏ trống câu '+j(m.lis.blank))}
+  return out;
 }
 /* ---------- redraw after another device changed something ---------- */
 function setSync(kind,text){const s=$('#sync');if(s.textContent!==text)s.textContent=text;s.className='sync '+kind}
@@ -1017,6 +1031,7 @@ function showLast(){
   if(mk&&lisText(rec))$('#resSub').textContent+=' · '+lisText(rec);
   const hasCls=classes().length>0&&!last.asKey;$('#resStu').hidden=$('#resStuLbl').hidden=!hasCls;if(hasCls)stuOptions($('#resStu'),rec);
   $('#resName').hidden=$('#resNameLbl').hidden=hasCls&&!!stuOf(rec);
+  const mb=$('#resMiss');mb.innerHTML='';if(!last.asKey)missLines(rec).forEach(t=>{const d=document.createElement('div');d.textContent=t;mb.appendChild(d)});
   $('#resAns').innerHTML=ansHtml(rec);
 }
 const fmt=n=>String(round2(n));
@@ -1186,7 +1201,7 @@ function fillHud(){
   if(!rec){$('#hudScore').textContent='✓';$('#hudText').textContent=old+'Đã lưu đáp án mã đề '+(last?last.rec.made:'');return}
   const sc=scoreOf(rec);
   $('#hudScore').textContent=sc&&!sc.noKey?fmt(sc.score):'?';
-  $('#hudText').textContent=old+(sc&&!sc.noKey?`Đúng ${sc.correct}/${sc.total} câu · ${rec.name||'SBD '+(rec.sbd||'không tô')} · mã ${sc.usedMade}`+(sc.essayMax&&sc.essay==null?' · chưa có điểm tự luận':''):'Chưa có đáp án cho bài này')+(lisText(rec)?' · '+lisText(rec):'');
+  $('#hudText').textContent=old+(sc&&!sc.noKey?`Đúng ${sc.correct}/${sc.total} câu · ${rec.name||'SBD '+(rec.sbd||'không tô')} · mã ${sc.usedMade}`+(sc.essayMax&&sc.essay==null?' · chưa có điểm tự luận':''):'Chưa có đáp án cho bài này')+(lisText(rec)?' · '+lisText(rec):'')+missLines(rec).map(t=>' · '+t).join('');
 }
 function grab(){
   const v=$('#video');if(!v.videoWidth)return;
@@ -1408,7 +1423,7 @@ function renderResults(){
   document.querySelectorAll('.essCol').forEach(x=>x.hidden=!hasEss);document.querySelectorAll('.lisCol').forEach(x=>x.hidden=!hasLis);document.querySelectorAll('.spkCol').forEach(x=>x.hidden=!hasSpk);$('#totTh').textContent=sk?'Bài làm':'Tổng';
   lines.forEach(({r,s,n})=>{
     const tr=document.createElement('tr');
-    if(!r){[String(n),s.name,'chưa có bài'].forEach((t,i)=>{const d=document.createElement('td');d.textContent=t;d.className=i===1?'':'num muted';if(i===2)d.colSpan=(hasEss?7:6)+extra;tr.appendChild(d)});body.appendChild(tr);return}
+    if(!r){[String(n),s.name,'chưa có bài'].forEach((t,i)=>{const d=document.createElement('td');d.textContent=t;d.className=i===1?'':'num muted';if(i===2)d.colSpan=(hasEss?8:7)+extra;tr.appendChild(d)});body.appendChild(tr);return}
     const sc=scoreOf(r);
     const td=(t,cls)=>{const d=document.createElement('td');if(cls)d.className=cls;if(t instanceof Node)d.appendChild(t);else d.textContent=t;tr.appendChild(d);return d};
     td(String(n),'num');
@@ -1417,7 +1432,9 @@ function renderResults(){
     else if(r.name){const n=document.createElement('div');n.textContent=r.name;n.style.cssText='font-family:var(--font);font-size:13px;color:var(--ink)';sb.classList.remove('muted');sb.appendChild(n)}
     if(r.example){const t=document.createElement('span');t.className='tag';t.textContent='ví dụ';sb.append(' ',t)}
     const md=td(sc&&sc.usedMade?sc.usedMade:(r.made||'—'),'num');if(sc&&sc.guessed){md.title='Không đọc được mã đề — máy tự nhận';md.append('*')}
-    if(sc&&!sc.noKey){td(`${sc.correct}/${sc.total}`,'num');td(fmt(sc.tn),'num')}else{td('—','num');td('chưa có đáp án')}
+    if(sc&&!sc.noKey){td(`${sc.correct}/${sc.total}`,'num')}else td('—','num');
+    const ms=td('','miss');missLines(r).forEach(t=>{const d=document.createElement('div');d.textContent=t;ms.appendChild(d)});if(!ms.childNodes.length)ms.textContent='—';
+    if(sc&&!sc.noKey)td(fmt(sc.tn),'num');else td('chưa có đáp án')
     if(hasEss){const inp=document.createElement('input');inp.type='number';inp.min=0;inp.max=e.essay;inp.step=.05;inp.inputMode='decimal';inp.placeholder='—';
       inp.value=r.essay==null?'':r.essay;inp.style.cssText='width:76px;padding:4px 6px;font-family:var(--mono)';inp.setAttribute('aria-label','Điểm tự luận SBD '+(r.sbd||r.name||''));
       inp.onchange=()=>{const cur=store.results.find(x=>x.id===r.id);if(!cur)return;cur.essay=essayVal(inp.value,e);cur.example=false;persist();renderResults();if(last&&last.rec.id===r.id)showLast()};td(inp)}
@@ -1433,7 +1450,7 @@ function renderResults(){
     del.onclick=()=>{store.results=store.results.filter(x=>x.id!==r.id);persist();renderResults()};td(del);
     body.appendChild(tr);
   });
-  if(!lines.length){const tr=document.createElement('tr'),d=document.createElement('td');d.colSpan=9+extra;d.className='muted';d.textContent='Chưa có bài nào. Sang tab Quét chấm để chấm phiếu đầu tiên.';tr.appendChild(d);body.appendChild(tr)}
+  if(!lines.length){const tr=document.createElement('tr'),d=document.createElement('td');d.colSpan=10+extra;d.className='muted';d.textContent='Chưa có bài nào. Sang tab Quét chấm để chấm phiếu đầu tiên.';tr.appendChild(d);body.appendChild(tr)}
   const st=$('#stats');st.innerHTML='';
   const avg=scores.length?scores.reduce((a,b)=>a+b)/scores.length*maxPts:null;
   [[rows.length,'bài đã chấm'],[avg==null?'—':fmt(round2(avg)),`điểm TB (thang ${fmt(maxPts)})`],[scores.length?fmt(round2(Math.max(...scores)*maxPts)):'—','cao nhất'],[scores.length?Math.round(scores.filter(s=>s>=.5).length/scores.length*100)+'%':'—','đạt từ 50%']]
@@ -1443,9 +1460,10 @@ $('#dlCsv').addEventListener('click',()=>{
   const e=exam(),cls=classOf(e),got=store.results.filter(r=>r.examId===e.id).sort((a,b)=>a.time-b.time);
   const rows=cls?classLines(e,cls,got).map(l=>l.r||{sbd:sbdOf(cls,l.s),name:l.s.name,none:true}):got;
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const head=['STT','SBD','Họ tên','Mã đề','Số câu đúng','Tổng câu','Điểm TN','Điểm tự luận','Tổng điểm',...(e.skill?['Nghe tô đúng','Nghe điền đúng','Điểm nghe','Điểm nói']:[]),'Thời gian',...Array.from({length:e.numQ},(_,i)=>'C'+(i+1))];
+  const tx=a=>a.length?'\t'+a.join(', '):'',missCsv=(m,one)=>one?(m?tx([...m.wrong,...m.blank].sort((a,b)=>a-b)):''):m?[tx(m.wrong),tx(m.blank)]:['','']; // the tab keeps Excel from reading "1, 2" as a number
+  const head=['STT','SBD','Họ tên','Mã đề','Số câu đúng','Tổng câu','Câu sai','Câu bỏ trống','Điểm TN','Điểm tự luận','Tổng điểm',...(e.skill?['Nghe tô đúng','Nghe tô sai câu','Nghe điền đúng','Điểm nghe','Điểm nói']:[]),'Thời gian',...Array.from({length:e.numQ},(_,i)=>'C'+(i+1))];
   const lines=[head.map(q).join(',')];
-  rows.forEach((r,i)=>{if(r.none){lines.push([i+1,'\t'+r.sbd,r.name].map(q).join(','));return}const sc=scoreOf(r),ok=sc&&!sc.noKey;lines.push([i+1,r.sbd?'\t'+r.sbd:'',r.name||'',ok?'\t'+sc.usedMade+(sc.guessed?' (tự nhận)':''):'\t'+(r.made||''),ok?sc.correct:'',e.numQ,ok?sc.tn:'',r.essay==null?'':r.essay,ok?sc.score:'',...(e.skill?(k=>[k.right,k.fill??'',k.listen??'',k.speak??''])(skillOf(r)):[]),new Date(r.time).toLocaleString('vi-VN'),...r.answers.split('')].map(q).join(','))});
+  rows.forEach((r,i)=>{if(r.none){lines.push([i+1,'\t'+r.sbd,r.name].map(q).join(','));return}const sc=scoreOf(r),ok=sc&&!sc.noKey;lines.push([i+1,r.sbd?'\t'+r.sbd:'',r.name||'',ok?'\t'+sc.usedMade+(sc.guessed?' (tự nhận)':''):'\t'+(r.made||''),ok?sc.correct:'',e.numQ,...missCsv(missOf(r).q),ok?sc.tn:'',r.essay==null?'':r.essay,ok?sc.score:'',...(e.skill?(k=>[k.right,missCsv(missOf(r).lis,true),k.fill??'',k.listen??'',k.speak??''])(skillOf(r)):[]),new Date(r.time).toLocaleString('vi-VN'),...r.answers.split('')].map(q).join(','))});
   saveFile('ket-qua-'+safeName(e.name)+'.csv',new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
 });
 twoStep($('#clearRes'),'Xoá tất cả',()=>{const id=exam().id;store.results=store.results.filter(r=>r.examId!==id);persist();last=null;showLast();renderResults();toast('Đã xoá kết quả của bài này')});
