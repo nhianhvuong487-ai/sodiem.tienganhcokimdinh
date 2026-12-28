@@ -957,7 +957,7 @@
     sessions.forEach(s => {
       const full = sessionLabel(sh, s.id);
       const shortLbl = s.name ? full : full.replace(/^Buổi\s+/, 'B');
-      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start ${isToday(s) ? 'today' : ''}" ${st(s)}><div class="sh-top"><span class="sess-lbl" data-rensess="${esc(s.id)}" title="${esc(full)} · bấm đúp để đổi tên (VD: Tháng 11)">${esc(shortLbl)}</span><button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(full)}">×</button></div>${s.name ? '' : `<label class="sh-date ${s.date ? '' : 'no-date'}" title="${s.date ? 'Bấm để sửa ngày học' : 'Bấm để chọn ngày học'}">${s.date ? esc(shortDate(s.date)) + ' <span class="sd-ed">✎</span>' : '+ ngày'}<input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}"></label>`}</th>`;
+      h += `<th colspan="${Math.max(cf[s.id].length, 1)}" class="sh sess-start ${isToday(s) ? 'today' : ''}" ${st(s)}><div class="sh-top"><span class="sess-lbl" data-rensess="${esc(s.id)}" title="${esc(full)} · bấm đúp để đổi tên (VD: Tháng 11)">${esc(shortLbl)}</span>${defNow.target ? `<span class="sess-mv"><button class="sess-mvb" data-mvsess="${esc(s.id)}|-1" title="Chuyển ${esc(full)} sang trái" ${sh.sessions[0] === s ? 'disabled' : ''}>‹</button><button class="sess-mvb" data-mvsess="${esc(s.id)}|1" title="Chuyển ${esc(full)} sang phải" ${sh.sessions[sh.sessions.length - 1] === s ? 'disabled' : ''}>›</button></span>` : ''}<button class="sess-del" data-delsess="${esc(s.id)}" title="Xoá ${esc(full)}">×</button></div>${s.name ? '' : `<label class="sh-date ${s.date ? '' : 'no-date'}" title="${s.date ? 'Bấm để sửa ngày học' : 'Bấm để chọn ngày học'}">${s.date ? esc(shortDate(s.date)) + ' <span class="sd-ed">✎</span>' : '+ ngày'}<input type="date" class="sdate" data-sdate="${esc(s.id)}" value="${esc(s.date || '')}"></label>`}</th>`;
     });
     const stats = isClassScore(ui.sheet) ? statColsOf(sh) : [];
     h += '<th rowspan="3" class="sess-start">Tổng số<br>buổi đi học</th><th rowspan="3">Số buổi<br>vắng</th><th rowspan="3">Điểm TB<br>(/10)</th>';
@@ -2223,6 +2223,21 @@
     renderContent();
   }
 
+  /** Đổi chỗ một buổi / tháng với buổi bên cạnh (dir = -1 trái, 1 phải); điểm đi theo tháng */
+  function moveSession(sid, dir) {
+    const sh = sheetData(ui.cls, ui.sheet);
+    const i = sh.sessions.findIndex(x => x.id === sid), j = i + dir;
+    if (i < 0 || j < 0 || j >= sh.sessions.length) return;
+    [sh.sessions[i], sh.sessions[j]] = [sh.sessions[j], sh.sessions[i]];
+    sync(COL_SHEETS, sheetDocId(ui.cls, ui.sheet), ['sessions'], sh.sessions);
+    save();
+    // giữ tháng vừa chuyển trong khung nhìn
+    const w = sessWindow(sh);
+    if (j < w.start || j >= w.end) { if (!ui.sessStart) ui.sessStart = {}; ui.sessStart[sessKey()] = Math.max(0, j < w.start ? j : j - (w.end - w.start) + 1); saveUI(); }
+    renderContent();
+    const b = document.querySelector(`[data-mvsess="${CSS.escape(sid + '|' + dir)}"]`);
+    if (b && !b.disabled) b.focus();
+  }
   function deleteSession(sid) {
     const sh = sheetData(ui.cls, ui.sheet);
     const label = sessionLabel(sh, sid);
@@ -2671,6 +2686,7 @@ ${sheet}</worksheet>`;
     if (d.colmove) { moveColumn(d.colmove, d.colmovesess, Number(d.dir)); return; }
     if (d.pickall) { t.closest('dialog').querySelectorAll('.pick input').forEach(i => { i.checked = d.pickall === '1'; }); return; }
     if (d.delsess) { deleteSession(d.delsess); return; }
+    if (d.mvsess) { const [sid, dir] = d.mvsess.split('|'); moveSession(sid, Number(dir)); return; }
     if (d.attcell) {
       // Vòng: trống → ✓ → ✗ → trống (điểm danh, chép nghe, chép phạt…)
       // Riêng BTVN: trống → ✓ đã làm → ✗ chưa làm → N hôm trước nghỉ → trống

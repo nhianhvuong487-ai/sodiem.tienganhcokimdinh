@@ -827,3 +827,8 @@ html.need-login body > .app, html.need-login body > dialog { visibility: hidden;
 .pp-empty { padding: 12px; color: #64748b; font-size: .88em; }
 @media (max-width: 900px) { .presence-btn .pr-visit { display: none; } }
 @media print { .auth-gate { display: none !important; } }
+.sess-mv { display: inline-flex; gap: 1px; margin-left: 4px; }
+.sess-mvb { border: 0; background: transparent; cursor: pointer; font: inherit; font-weight: 700; color: #64748b; padding: 0 .3em; border-radius: 5px; line-height: 1.3; opacity: .55; }
+.sess-mvb:hover:not(:disabled) { opacity: 1; background: rgba(37, 99, 235, .12); color: #1d4ed8; }
+.sess-mvb:disabled { opacity: .15; cursor: default; }
+@media print { .sess-mv { display: none; } }
