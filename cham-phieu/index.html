@@ -219,6 +219,7 @@ input[type=file]{display:none}
             <label class="check full"><input type="checkbox" id="fSpeak"><span>In trang bảng điểm Speaking (thang 10, có chỗ ghi nhận xét)</span></label>
             <p class="muted small full" id="skillNote"></p>
           </div>
+          <label class="check full" id="fHalfLbl"><input type="checkbox" id="fHalf"><span><b>Phiếu nhỏ nửa tờ A4</b>: in 2 phiếu trên 1 tờ, có gạch ở giữa để cắt (cho bài từ 40 câu trở xuống)</span></label>
           <p class="muted small full" id="classNote"></p>
           <p class="muted small full" id="totalNote"></p>
         </div>
@@ -226,7 +227,7 @@ input[type=file]{display:none}
           <button class="btn primary" id="dlPdf">Tải PDF (A4)</button>
           <button class="btn" id="dlPng">Tải ảnh PNG</button>
         </div>
-        <div class="note">In khổ A4, tỉ lệ 100% (không “vừa trang”). Bốn ô vuông đen ở góc và vạch đen cạnh góc trên trái là dấu để máy định vị phiếu — đừng cắt, gấp hay tô lên chúng. Mỗi phiếu ghi Số báo danh (6 số) và Mã đề (3 số).</div>
+        <div class="note">In khổ A4, tỉ lệ 100% (không “vừa trang”). Bốn ô vuông đen ở góc và vạch đen cạnh góc trên trái là dấu để máy định vị phiếu — đừng cắt, gấp hay tô lên chúng. Mỗi phiếu ghi Số báo danh (6 số) và Mã đề (3 số).<span id="halfNote" hidden> Phiếu nhỏ: in giấy ngang, cắt theo gạch ở giữa rồi mới quét từng phiếu. Nếu in 2 mặt, chọn lật theo cạnh dài.</span></div>
         <div class="row">
           <button class="btn danger sm" id="delExam">Xoá bài này</button>
         </div>
@@ -451,7 +452,7 @@ function importBook(j){
    Local copy differs from it -> upload. Listed there but gone locally -> delete in the cloud. */
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join()+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(v[k])).join()+'}':JSON.stringify(v===undefined?null:v);
 const hash=v=>{const s=canon(v);let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return (a>>>0).toString(36)+(b>>>0).toString(36)+s.length.toString(36)};
-const examDoc=e=>({name:e.name,numQ:e.numQ,numChoices:e.numChoices,scale:e.scale,essay:+e.essay||0,essayKey:e.essayKey||'',keys:{...e.keys},...(e.essayPages==null?{}:{essayPages:e.essayPages}),...(e.classId==null?{}:{classId:e.classId}),...(e.essayN==null?{}:{essayN:e.essayN}),...(e.essayFrom==null?{}:{essayFrom:e.essayFrom}),...('skill' in e?{skill:e.skill?{...e.skill}:null}:{})});
+const examDoc=e=>({name:e.name,numQ:e.numQ,numChoices:e.numChoices,scale:e.scale,essay:+e.essay||0,essayKey:e.essayKey||'',keys:{...e.keys},...(e.essayPages==null?{}:{essayPages:e.essayPages}),...(e.classId==null?{}:{classId:e.classId}),...(e.essayN==null?{}:{essayN:e.essayN}),...(e.essayFrom==null?{}:{essayFrom:e.essayFrom}),...(e.half==null?{}:{half:!!e.half}),...('skill' in e?{skill:e.skill?{...e.skill}:null}:{})});
 const resDoc=r=>({sbd:r.sbd||'',made:r.made||'',answers:r.answers,essay:r.essay==null?null:r.essay,name:r.name||'',time:r.time,...(r.stu==null?{}:{stu:r.stu}),...Object.fromEntries(['la','fill','speak'].filter(k=>k in r).map(k=>[k,r[k]==null?null:r[k]]))});
 const classDoc=c=>({name:c.name,code:c.code,top:c.top,students:c.students.map(s=>({id:s.id,no:s.no,name:s.name}))});
 // The untouched example exam (current and first-release versions) never leaves the device.
@@ -673,17 +674,25 @@ async function saveFile(name,blob){
    One numbered line per essay question; what does not fit under the questions goes on extra pages.
    With 0 questions, plain lines fill the space instead. Extra pages carry no corner squares, so the scanner ignores them. */
 const LINE=8;
+// Up to 40 questions the sheet is printed at half of A4, two per page. Everything keeps the A4 coordinates and is only
+// printed smaller, so the scanner reads both sizes the same way. Writing lines are spaced wider to stay usable.
+const isHalf=ex=>ex.numQ<=40&&ex.half!==false;
+const lineH=ex=>isHalf(ex)?11:LINE;
+const pageLines=ex=>isHalf(ex)?20:29;
 function essayArea(ex){
   if(!(ex.essay>0))return {lines:0,y:0};
+  if(isHalf(ex)){
+    const y=lisArea(ex).end,n=essayN(ex),lines=n?Math.min(n,Math.floor((276-y)/LINE)):Math.floor((276-y)/11);
+    return lines>=(n?Math.min(n,4):4)?{lines,y,h:Math.min(11,(276-y)/lines)}:{lines:0,y:0};
+  }
   const y=lisArea(ex).end,n=essayN(ex),room=Math.floor((276-y)/LINE),lines=n?Math.min(n,room):room;
   if(n>room&&(276-y)/n>=6.4)return {lines:n,y,h:(276-y)/n}; // slightly closer lines save a whole extra page
   return lines>=(n?Math.min(n,4):4)?{lines,y}:{lines:0,y:0};
 }
-const essayPages=ex=>!(ex.essay>0)?0:essayN(ex)?Math.ceil((essayN(ex)-essayArea(ex).lines)/PAGE_LINES):ex.essayPages!=null?ex.essayPages:essayArea(ex).lines>=8?0:1;
+const essayPages=ex=>!(ex.essay>0)?0:essayN(ex)?Math.ceil((essayN(ex)-essayArea(ex).lines)/pageLines(ex)):ex.essayPages!=null?ex.essayPages:essayArea(ex).lines>=8?0:1;
 // Essay questions are numbered on from the last multiple-choice question unless the teacher sets another start.
 const essayN=ex=>ex.essayN!=null?ex.essayN:5;
 const essayFrom=ex=>ex.essayFrom||ex.numQ+1;
-const PAGE_LINES=29;
 function essayLabel(ex,k){ // k: line index counted through page 1 and the extra pages
   return k<essayN(ex)?essayFrom(ex)+k+'.':null;
 }
@@ -721,12 +730,12 @@ function drawSkillPage(ctx,ex,S,i,n,stu){
       if(c[1])fitText(ctx,c[1],X[1]+2.5,y+5.9,X[2]-X[1]-4,3.3,head?700:400,S);
       text(c[2],head?(X[2]+X[3])/2:X[3]-2.5,y+5.9,3.4,head||tot?700:500,head?'center':'right');y+=h});
     y+=8;text('Teacher’s Comments:',20,y,3.4,700);
-    [['Strong points:'],['Weak points:']].forEach(([t])=>{y+=6;text(t,20,y,3.2,600);ruled(ctx,S,y-1,3);y+=3*LINE+1});
+    [['Strong points:'],['Weak points:']].forEach(([t])=>{y+=6;text(t,20,y,3.2,600);ruled(ctx,S,y-1,3,null,0,lineH(ex));y+=3*lineH(ex)+1});
   }
   ctx.restore();
 }
 function drawExtra(ctx,ex,S,p,stu){const n=allPages(ex);if(p<=essayPages(ex))drawEssayPage(ctx,ex,S,p,n,stu);else drawSkillPage(ctx,ex,S,p,n,stu)}
-function drawEssayPage(ctx,ex,S,i,n,stu){pageHead(ctx,ex,S,'BÀI LÀM TỰ LUẬN',i,n,stu);const from=essayArea(ex).lines+(i-1)*PAGE_LINES;ruled(ctx,S,46,essayN(ex)?Math.min(PAGE_LINES,essayN(ex)-from):PAGE_LINES,ex,from)}
+function drawEssayPage(ctx,ex,S,i,n,stu){pageHead(ctx,ex,S,'BÀI LÀM TỰ LUẬN',i,n,stu);const from=essayArea(ex).lines+(i-1)*pageLines(ex);ruled(ctx,S,46,essayN(ex)?Math.min(pageLines(ex),essayN(ex)-from):pageLines(ex),ex,from,lineH(ex))}
 function pageHead(ctx,ex,S,title,i,n,stu){
   ctx.save();ctx.fillStyle='#fff';ctx.fillRect(0,0,210*S,297*S);
   const text=(t,x,y,sz,w,al)=>{ctx.font=`${w} ${sz*S}px ${FONT}`;ctx.textAlign=al||'left';ctx.textBaseline='alphabetic';ctx.fillStyle='#000';ctx.fillText(t,x*S,y*S)};
@@ -761,7 +770,7 @@ function drawSheet(ctx,ex,S,stu){
   text('Ngày thi:',20,60,3.2,500);dotted(36,98,60.3);
   text('Hướng dẫn tô:',20,71,2.8,700);
   const ins=['Dùng bút chì 2B hoặc bút mực đen, tô kín ô tròn.',stu?'SBD đã tô sẵn. Chỉ viết và tô 3 số Mã đề.':'Viết và tô 6 số SBD, 3 số Mã đề.','Muốn sửa: gạch X dài qua ô sai rồi tô ô mới.','Giữ phiếu phẳng, không viết vào 4 ô vuông góc.'];
-  ins.forEach((t,i)=>text('• '+t,20,76+i*4.4,2.6,400,'left','#222'));
+  const half=isHalf(ex);ins.forEach((t,i)=>half?fitText(ctx,'• '+t,20,76+i*4.7,78,3.4,500,S):text('• '+t,20,76+i*4.4,2.6,400,'left','#222'));
   text('Đúng:',20,97,2.6,600);
   ctx.beginPath();ctx.arc(32*S,96.2*S,BR*S,0,7);ctx.fill();
   text('Sai:',40,97,2.6,600);
@@ -772,7 +781,7 @@ function drawSheet(ctx,ex,S,stu){
     ctx.lineWidth=.3*S;ctx.stroke();ctx.lineWidth=.2*S});
   text(`${ex.numQ} câu · ${ex.numChoices} phương án`,71,97,2.4,500,'left','#444');
   const bubble=(x,y,label)=>{ctx.beginPath();ctx.arc(x*S,y*S,BR*S,0,7);ctx.strokeStyle='#000';ctx.lineWidth=.25*S;ctx.stroke();
-    if(label!=null){ctx.font=F(2.1,600);ctx.fillStyle='#a8a8a8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x*S,(y+.1)*S)}};
+    if(label!=null){ctx.font=F(half?2.5:2.1,600);ctx.fillStyle='#a8a8a8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x*S,(y+.1)*S)}};
   const digitBlock=(cols,title,labels)=>{
     const x0=cols[0][0].x,x1=cols[cols.length-1][0].x;
     text(title,(x0+x1)/2,33,2.8,700,'center');
@@ -870,7 +879,7 @@ function detectSheet(g,w,h){
     cands.push({x:sx/n,y:sy/n,n});
   }
   cands.sort((a,b)=>b.n-a.n);
-  const C=cands.slice(0,12);let best=null;
+  const C=cands.slice(0,16),quads=[];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   for(let a=0;a<C.length;a++)for(let b=a+1;b<C.length;b++)for(let c=b+1;c<C.length;c++)for(let d=c+1;d<C.length;d++){
     const P=[C[a],C[b],C[c],C[d]];
@@ -885,21 +894,28 @@ function detectSheet(g,w,h){
     if(Math.max(s[0],s[2])/Math.min(s[0],s[2])>1.6||Math.max(s[1],s[3])/Math.min(s[1],s[3])>1.6)continue;
     const A1=(s[0]+s[2])/2,A2=(s[1]+s[3])/2,ar=Math.min(A1,A2)/Math.max(A1,A2);
     if(ar<0.5||ar>0.86)continue;
+    const d1=dist(P[0],P[2]),d2=dist(P[1],P[3]);if(Math.max(d1,d2)/Math.min(d1,d2)>1.35)continue; // slanted: squares of two neighbouring sheets
     const blob=Math.sqrt(ns.reduce((x,y)=>x+y)/4)/Math.min(A1,A2);
     if(blob<0.02||blob>0.1)continue;
-    const area=A1*A2;if(!best||area>best.area)best={P:P.slice(),area,short:Math.min(A1,A2)};
+    quads.push({P:P.slice(),area:A1*A2,short:Math.min(A1,A2)});
   }
-  if(!best)return null;
-  // pick orientation using the bar next to the top-left marker
-  let pick=null;const pxmm=best.short/186;
-  for(let s=0;s<4;s++){
-    const cs=[0,1,2,3].map(i=>best.P[(s+i)%4]);
-    const H=homography(MK,cs);if(!H)continue;
-    const m=boxMean(g,w,h,applyH(H,ORI.x,ORI.y),Math.max(1,1.2*pxmm)),r=boxMean(g,w,h,applyH(H,ORI_REF.x,ORI_REF.y),Math.max(1,1.2*pxmm));
-    const con=(r-m)/(r+1);if(!pick||con>pick.con)pick={con,cs};
+  // Biggest first, but only a quad with the bar beside its top-left square is a sheet: with two small sheets
+  // in view the squares of both can form a bigger quad that is none.
+  quads.sort((a,b)=>b.area-a.area);
+  // Another corner square sitting on an edge of the quad: it reaches across two sheets.
+  const spans=q=>q.P.some((A,i)=>{const B=q.P[(i+1)%4],len=dist(A,B),n=q.P.reduce((s,p)=>s+p.n,0)/4;
+    return C.some(c=>{if(q.P.includes(c)||c.n<n*.5||c.n>n*2)return false;const u=((c.x-A.x)*(B.x-A.x)+(c.y-A.y)*(B.y-A.y))/len/len,off=Math.abs((c.x-A.x)*(B.y-A.y)-(c.y-A.y)*(B.x-A.x))/len;return u>.1&&u<.95&&off<len*.04})});
+  for(const q of quads){
+    if(spans(q))continue;
+    let pick=null;const r=Math.max(1,1.2*q.short/186);
+    for(let s=0;s<4;s++){
+      const cs=[0,1,2,3].map(i=>q.P[(s+i)%4]),H=homography(MK,cs);if(!H)continue;
+      const at=(x,y)=>boxMean(g,w,h,applyH(H,x,y),r),ref=at(ORI_REF.x,ORI_REF.y),con=(ref-at(ORI.x,ORI.y))/(ref+1);
+      if(!pick||con>pick.con)pick={con,cs,ends:Math.min(ref-at(22.5,12),ref-at(29.5,12))/(ref+1)};
+    }
+    if(pick&&pick.con>=.25&&pick.ends>=.15)return {corners:pick.cs};
   }
-  if(!pick||pick.con<0.25)return null;
-  return {corners:pick.cs};
+  return null;
 }
 function rectify(g,w,h,H,S){
   const W=Math.round(210*S),HH=Math.round(297*S),out=new Uint8Array(W*HH);
@@ -1252,7 +1268,7 @@ function fillClassSel(){
   [['','Không chọn lớp (phiếu trống tên)'],...sorted().map(c=>[c.id,`${c.name} · ${c.students.length} học sinh`])].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)});
   s.value=c?c.id:'';const n=c?c.students.length:0;$('#fCopiesLbl').hidden=n>0;
   $('#classNote').hidden=!classes().length;
-  $('#classNote').textContent=n?`PDF có ${n} phiếu, mỗi em một phiếu đã in sẵn họ tên, lớp và tô sẵn SBD. “Tải ảnh PNG” cho một phiếu trống tên.`:c?'Lớp này chưa có học sinh. Thêm tên ở tab Lớp.':'Chọn lớp để in sẵn tên từng học sinh lên phiếu.';
+  $('#classNote').textContent=n?`PDF có ${n} phiếu${isHalf(e)?` trên ${Math.ceil(n/2)*(1+allPages(e))} trang A4`:''}, mỗi em một phiếu đã in sẵn họ tên, lớp và tô sẵn SBD.${isHalf(e)&&n%2?' Còn dư 1 phiếu trống tên ở tờ cuối.':''} “Tải ảnh PNG” cho phiếu trống tên.`:c?'Lớp này chưa có học sinh. Thêm tên ở tab Lớp.':'Chọn lớp để in sẵn tên từng học sinh lên phiếu.';
 }
 $('#fClass').addEventListener('change',e=>{exam().classId=e.target.value;persist();last=null;renderAll()});
 function renderSkillForm(){
@@ -1273,10 +1289,20 @@ function onSkill(){
   fitSkill(e);persist();if($('#fPages')!==document.activeElement)$('#fPages').value=essayPages(e);totalNote();renderPreview();renderKeys();renderResults();showLast();
 }
 ['fSkill','fLmc','fLch','fLfill','fLmax','fSpeak'].forEach(id=>$('#'+id).addEventListener('input',onSkill));
-function totalNote(){renderSkillForm();fillClassSel();const e=exam();$('#totalNote').textContent=`Tổng điểm bài: ${fmt(e.scale)} trắc nghiệm`+(e.essay>0?` + ${fmt(+e.essay)} tự luận = ${fmt(e.scale+ +e.essay)}`:'')+'. '+(e.essay>0?(essayN(e)?`Phiếu có ${essayN(e)} dòng tự luận, mỗi câu 1 dòng`+(essayPages(e)?essayArea(e).lines?', phần không đủ chỗ nằm ở trang sau.':', nằm ở trang sau.':'.'):(essayArea(e).lines?`Phiếu có ${essayArea(e).lines} dòng viết tự luận`:'Mặt phiếu không đủ chỗ viết tự luận')+(essayPages(e)?` và ${essayPages(e)} trang giấy viết thêm.`:'.')):'Nhập điểm tự luận để phiếu có phần viết tự luận.');['#fPagesLbl','#fEssNLbl','#fEssFromLbl'].forEach(q=>{$(q).hidden=!(e.essay>0)});$('#fEssFromLbl').hidden=!(e.essay>0&&essayN(e)>0);$('#fPagesLbl').hidden=!(e.essay>0&&!essayN(e))}
+function totalNote(){renderSkillForm();fillClassSel();const e=exam();$('#fHalfLbl').hidden=e.numQ>40;$('#fHalf').checked=isHalf(e);$('#halfNote').hidden=!isHalf(e);$('#totalNote').textContent=`Tổng điểm bài: ${fmt(e.scale)} trắc nghiệm`+(e.essay>0?` + ${fmt(+e.essay)} tự luận = ${fmt(e.scale+ +e.essay)}`:'')+'. '+(e.essay>0?(essayN(e)?`Phiếu có ${essayN(e)} dòng tự luận, mỗi câu 1 dòng`+(essayPages(e)?essayArea(e).lines?', phần không đủ chỗ nằm ở trang sau.':', nằm ở trang sau.':'.'):(essayArea(e).lines?`Phiếu có ${essayArea(e).lines} dòng viết tự luận`:'Mặt phiếu không đủ chỗ viết tự luận')+(essayPages(e)?` và ${essayPages(e)} trang giấy viết thêm.`:'.')):'Nhập điểm tự luận để phiếu có phần viết tự luận.');['#fPagesLbl','#fEssNLbl','#fEssFromLbl'].forEach(q=>{$(q).hidden=!(e.essay>0)});$('#fEssFromLbl').hidden=!(e.essay>0&&essayN(e)>0);$('#fPagesLbl').hidden=!(e.essay>0&&!essayN(e))}
 function renderSheetForm(){const e=exam();[['#fName',e.name],['#fNum',e.numQ],['#fCh',e.numChoices],['#fScale',e.scale],['#fEssay',e.essay||0],['#fPages',essayPages(e)],['#fEssN',essayN(e)],['#fEssFrom',essayFrom(e)]].forEach(([q,v])=>{if($(q)!==document.activeElement||formFor!==e.id)$(q).value=v});formFor=e.id;totalNote()}
 let prevT;
-function renderPreview(){clearTimeout(prevT);prevT=setTimeout(async()=>{await fontsReady();const c=$('#sheetPrev');const k=classOf(exam()),st=k&&k.students[0]?sheetStu(k,k.students[0]):null;drawSheet(c.getContext('2d'),exam(),3,st);const e2=$('#essPrev'),n=allPages(exam());e2.hidden=!n;if(n)drawExtra(e2.getContext('2d'),exam(),3,n,st)},60)}
+const HALF=148.5/210; // print scale of a small sheet
+// One A4 page as printed: a full sheet, or two small ones side by side with the cutting line between them.
+function drawPage(x,ex,S,page,studs=[]){
+  const one=(s,st)=>page?drawExtra(x,ex,s,page,st):drawSheet(x,ex,s,st);
+  if(!isHalf(ex)){one(S,studs[0]);return}
+  x.fillStyle='#fff';x.fillRect(0,0,297*S,210*S);
+  [0,1].forEach(i=>{x.save();x.beginPath();x.rect(i*148.5*S,0,148.5*S,210*S);x.clip();x.translate(i*148.5*S,0);one(S*HALF,studs[i]);x.restore()});
+  x.save();x.strokeStyle='#555';x.lineWidth=.3*S;x.setLineDash([3*S,2*S]);x.beginPath();x.moveTo(148.5*S,0);x.lineTo(148.5*S,210*S);x.stroke();x.restore();
+}
+function pageCanvas(c,ex,S,page,studs){const h=isHalf(ex);c.width=Math.round((h?297:210)*S);c.height=Math.round((h?210:297)*S);drawPage(c.getContext('2d'),ex,S,page,studs);return c}
+function renderPreview(){clearTimeout(prevT);prevT=setTimeout(async()=>{await fontsReady();const ex=exam(),k=classOf(ex),st=k?k.students.slice(0,2).map(s=>sheetStu(k,s)):[],S=isHalf(ex)?5:3;pageCanvas($('#sheetPrev'),ex,S,0,st);const n=allPages(ex);$('#essPrev').hidden=!n;if(n)pageCanvas($('#essPrev'),ex,S,n,st)},60)}
 function fitKeys(e){for(const m in e.keys){let k=e.keys[m]||'';k=k.slice(0,e.numQ).padEnd(e.numQ,'-');e.keys[m]=k.split('').map(ch=>LET.indexOf(ch)>=0&&LET.indexOf(ch)<e.numChoices?ch:'-').join('')}}
 function onSheetChange(){
   const e=exam();
@@ -1293,8 +1319,9 @@ function onSheetChange(){
   fitKeys(e);persist();renderExamSel();renderPreview();renderKeys();renderResults();totalNote();
 }
 ['fName','fNum','fCh','fScale','fEssay','fPages','fEssN','fEssFrom'].forEach(id=>$('#'+id).addEventListener('input',onSheetChange));
+$('#fHalf').addEventListener('change',ev=>{exam().half=ev.target.checked;onSheetChange()});
 const safeName=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'phieu';
-async function sheetCanvas(page=0){await fontsReady();const c=document.createElement('canvas'),S=300/25.4,x=c.getContext('2d');c.width=Math.round(210*S);c.height=Math.round(297*S);if(page)drawExtra(x,exam(),S,page);else drawSheet(x,exam(),S);return c}
+async function sheetCanvas(page=0){await fontsReady();return pageCanvas(document.createElement('canvas'),exam(),300/25.4,page)}
 const toPng=c=>new Promise(r=>c.toBlob(r,'image/png'));
 $('#dlPng').addEventListener('click',async()=>{
   const name='phieu-'+safeName(exam().name),n=allPages(exam());
@@ -1307,20 +1334,19 @@ $('#dlPdf').addEventListener('click',async()=>{
   saveFile('phieu-'+safeName((classOf(exam())?classOf(exam()).name+' ':'')+exam().name)+'.pdf',pdf.output('blob'));
 });
 async function makePdf(){
-  const urls=[];for(let p=0;p<=allPages(exam());p++)urls.push((await sheetCanvas(p)).toDataURL('image/png'));
-  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),n=Math.min(200,Math.max(1,Math.round(+$('#fCopies').value||1)));
-  const k=classOf(exam()),studs=k?k.students:[];
-  if(studs.length){ // one shared blank page plus a small personal patch per student keeps the file light
-    const S=300/25.4,big=document.createElement('canvas'),x=big.getContext('2d');big.width=Math.round(210*S);big.height=Math.round(297*S);
-    const patch=(X,Y,W,H)=>{const px=v=>Math.round(v*S),a=px(X),b=px(Y),w=px(W),h=px(H),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(big,a,b,w,h,0,0,w,h);
-      const mx=210/big.width,my=297/big.height;pdf.addImage(c.toDataURL('image/png'),'PNG',a*mx,b*my,w*mx,h*my,undefined,'FAST')};
-    studs.forEach((s,i)=>{const st=sheetStu(k,s);urls.forEach((u,p)=>{
-      if(i||p)pdf.addPage();pdf.addImage(u,'PNG',0,0,210,297,'sheet'+p,'FAST');
-      if(p){drawExtra(x,exam(),S,p,st);patch(18,31,174,9)}else{drawSheet(x,exam(),S,st);patch(18,34,124,65)}
-    })});
-    return pdf;
-  }
-  for(let i=0;i<n;i++)urls.forEach((u,p)=>{if(i||p)pdf.addPage();pdf.addImage(u,'PNG',0,0,210,297,'sheet'+p,'FAST')});
+  const ex=exam(),half=isHalf(ex),per=half?2:1,W=half?297:210,H=half?210:297,k=half?HALF:1;
+  const urls=[];for(let p=0;p<=allPages(ex);p++)urls.push((await sheetCanvas(p)).toDataURL('image/png'));
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:half?'landscape':'portrait',compress:true}),n=Math.min(200,Math.max(1,Math.round(+$('#fCopies').value||1)));
+  const cls=classOf(ex),studs=cls?cls.students:[],pages=Math.ceil((studs.length||n)/per);
+  // one shared blank page plus a small personal patch per student keeps the file light
+  const S=300/25.4,big=document.createElement('canvas'),x=big.getContext('2d');if(studs.length){big.width=Math.round(210*S);big.height=Math.round(297*S)}
+  const patch=(ox,X,Y,pw,ph)=>{const px=v=>Math.round(v*S),a=px(X),b=px(Y),w=px(pw),h=px(ph),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(big,a,b,w,h,0,0,w,h);
+    const m=k/S;pdf.addImage(c.toDataURL('image/png'),'PNG',ox+a*m,b*m,w*m,h*m,undefined,'FAST')};
+  for(let i=0;i<pages;i++)urls.forEach((u,p)=>{
+    if(i||p)pdf.addPage('a4',half?'landscape':'portrait');pdf.addImage(u,'PNG',0,0,W,H,'sheet'+p,'FAST');
+    studs.slice(i*per,i*per+per).forEach((s,j)=>{const st=sheetStu(cls,s);
+      if(p){drawExtra(x,ex,S,p,st);patch(j*148.5,18,31,174,9)}else{drawSheet(x,ex,S,st);patch(j*148.5,18,34,124,65)}});
+  });
   return pdf;
 }
 function twoStep(btn,label,fn){
