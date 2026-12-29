@@ -707,7 +707,7 @@
   }
   // ---------- Xem theo trang buổi: "‹ Buổi 3 đến 7 ›" ----------
   function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-  function perPage() { return ui.perPage === 'all' ? Infinity : (Number(ui.perPage) || 5); }
+  function perPage() { return PARENT || ui.perPage === 'all' ? Infinity : (Number(ui.perPage) || 5); }   // phụ huynh: luôn hiện tất cả
   function sessKey() { return ui.cls + '__' + ui.sheet; }
   /** Trang mặc định: có buổi hôm nay, nếu không thì buổi gần nhất đã có dữ liệu (kèm buổi kế tiếp) */
   function defaultStart(sh, pp) {
