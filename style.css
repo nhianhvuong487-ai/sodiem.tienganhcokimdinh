@@ -879,3 +879,4 @@ html.parent-mode #content tr.my-child td { background-color: #fff7d6 !important;
 html.parent-mode #content tr.my-child td.c-name { box-shadow: inset 4px 0 0 #f59e0b; }
 html.parent-mode .app.sb-collapsed .sb-parent .sb-name { display: none; }
 html.parent-mode #content input:focus, html.parent-mode #content textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
+html.parent-mode .pagerbar { display: none !important; }
