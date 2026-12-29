@@ -21,6 +21,12 @@
   let CLASSES = DEFAULT_CLASSES.map(c => Object.assign({}, c));
   let TRASH = [];   // lớp đã xoá – vẫn giữ dữ liệu, khôi phục được
   const CONFIG_DOC = '_config';
+  // Vai trò: phụ huynh chỉ xem điểm của con; giáo viên nhập mật khẩu để sửa
+  const TEACHER_PASSWORD = '2026';
+  const ROLE_KEY = 'so-diem-role', PARENT_KEY = 'so-diem-parent';
+  let PARENT = null;               // {cid, stId} khi đang ở chế độ phụ huynh
+  let dataReady = false;
+  const readyCbs = [];
 
   const SHEETS = [
     { id: 'trenlop', name: 'Điểm trên lớp', type: 'sessions' },
@@ -318,6 +324,7 @@
 
   /** Ghi một thay đổi lên đám mây (value === undefined nghĩa là xoá) */
   function sync(col, id, path, value) {
+    if (PARENT) return;   // phụ huynh chỉ xem, không ghi gì lên đám mây
     undoTouch(col, id, path);
     if (!cloud) return;
     const k = col + '\u0001' + id;
@@ -449,7 +456,7 @@
     try {
       const all = await adapter.loadAll([COL_CLASSES, COL_SHEETS]);
       const empty = !all[COL_CLASSES].length && !all[COL_SHEETS].length;
-      if (empty && hasLocalData()) {
+      if (empty && hasLocalData() && !PARENT) {
         await uploadAll();
       } else {
         state = { classes: {} };
@@ -464,13 +471,15 @@
       }
       setStatus('saved');
       cloudReady = true;
+      markReady();
       resetUndo();
       adapter.subscribe([COL_CLASSES, COL_SHEETS], onRemoteDoc, err => setStatus('error', err));
     } catch (err) {
       setStatus('error', err);
+      markReady();
     }
   }
-  window.SoDiem = { connectCloud, setStatus };
+  window.SoDiem = { connectCloud, setStatus, localOnly: markReady };
 
   function classData(cid) {
     if (!state.classes[cid]) state.classes[cid] = { students: [], sheets: {} };
@@ -513,7 +522,8 @@
   }
   function sheetsOf(cid) {
     const months = ((classEntry(cid) || {}).months || []).map(m => sheetDef(m.id));
-    const list = [SHEETS[0], ...months, SHEETS[1], SHEETS[2]];
+    const list = PARENT ? [SHEETS[0], ...months, SHEETS[1]] : [SHEETS[0], ...months, SHEETS[1], SHEETS[2]];
+    if (PARENT) return list;
     if (isIeltsClass(cid)) list.push(SHEETS[3]);
     return list;
   }
@@ -791,6 +801,14 @@
 
   // ---------- Render ----------
   function renderClassTabs() {
+    if (PARENT) {
+      const st = classData(PARENT.cid).students.find(x => x.id === PARENT.stId) || { name: '' };
+      const av = avatarOf(st.name);
+      $('#classTabs').innerHTML = `<div class="sb-parent"><span class="av" style="--ah:${av.hue}">${esc(av.ch)}</span>
+        <div class="sb-name"><small>Phụ huynh của</small><b>${esc(st.name)}</b><small>${esc(className(PARENT.cid))}</small></div></div>
+        <button class="sb-item sb-manage" data-exitrole="1" title="Quay về trang chọn Phụ huynh / Giáo viên"><span class="sb-av">↩</span><span class="sb-name">Thoát</span></button>`;
+      return;
+    }
     if (!ui.folders || typeof ui.folders !== 'object') ui.folders = {};
     const item = c => {
       const short = String(c.name).replace(/^Lớp\s+/i, '').slice(0, 4);
@@ -837,7 +855,7 @@
   function renderSheetTabs() {
     validSheet();
     const inScore = isClassScore(ui.sheet);
-    $('#sheetTabs').innerHTML = SHEETS.filter(s => s.id !== 'kehoach' || isIeltsClass(ui.cls)).map(s => {
+    $('#sheetTabs').innerHTML = SHEETS.filter(s => PARENT ? (s.id === 'trenlop' || s.id === 'khaosat') : (s.id !== 'kehoach' || isIeltsClass(ui.cls))).map(s => {
       const act = (s.id === 'trenlop' ? inScore : s.id === ui.sheet) ? 'active' : '';
       const icon = { trenlop: '☑', khaosat: '📊', nhanxet: '✎', kehoach: '📘' }[s.id] || '';
       return `<button data-sheet="${s.id}" class="${act}"><span class="tab-ic">${icon}</span>${esc(s.name)}</button>`;
@@ -857,6 +875,7 @@
 
   function renderToolbar() {
     validSheet();
+    if (PARENT) { $('#toolbar').innerHTML = ''; return; }
     const def = sheetDef(ui.sheet);
     let html = '';
     if (def.type === 'sessions') {
@@ -910,6 +929,7 @@
     else renderPlan();
     wrap.scrollLeft = sl;
     wrap.scrollTop = st;
+    if (PARENT) markChild();
   }
 
   function cellHTML(sh, stId, sid, c, extraCls, style) {
@@ -3104,8 +3124,121 @@ ${sheet}</worksheet>`;
     save();
   }
 
+  // ---------- Trang chọn vai trò: Phụ huynh (chỉ xem điểm của con) / Giáo viên (mật khẩu) ----------
+  function markReady() { if (dataReady) return; dataReady = true; readyCbs.splice(0).forEach(f => f()); }
+  function whenReady(f) { if (dataReady) f(); else readyCbs.push(f); }
+  const normName = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  /** Tìm học sinh theo tên (không phân biệt dấu, hoa thường; gõ thiếu cũng được: "thu an", "an") */
+  function findStudents(q) {
+    const n = normName(q);
+    if (n.length < 2) return [];
+    const toks = n.split(' ');
+    const out = [];
+    CLASSES.forEach(c => classData(c.id).students.forEach(st => {
+      const sn = normName(st.name), words = sn.split(' ');
+      if (sn.includes(n) || toks.every(t => words.some(w => w.startsWith(t)))) out.push({ cid: c.id, stId: st.id, name: st.name, exact: sn === n });
+    }));
+    return out.sort((a, b) => (b.exact - a.exact) || a.name.localeCompare(b.name, 'vi'));
+  }
+  function setRole(r) { try { if (r) localStorage.setItem(ROLE_KEY, r); else localStorage.removeItem(ROLE_KEY); } catch (e) { /* bỏ qua */ } }
+  function getRole() { try { return localStorage.getItem(ROLE_KEY); } catch (e) { return null; } }
+  function showGate(step) {
+    document.documentElement.classList.add('need-role');
+    ['rgPick', 'rgParent', 'rgTeacher'].forEach(id => { $('#' + id).hidden = id !== step; });
+    if (step === 'rgParent') { $('#rgName').focus(); searchParent(); }
+    if (step === 'rgTeacher') { $('#rgMsg').textContent = ''; $('#rgPass').value = ''; $('#rgPass').focus(); }
+  }
+  function hideGate() { document.documentElement.classList.remove('need-role'); }
+  function searchParent() {
+    const box = $('#rgResults'), q = $('#rgName').value;
+    if (normName(q).length < 2) { box.innerHTML = '<p class="rg-hint">Gõ ít nhất 2 chữ của tên con, web sẽ tự tìm.</p>'; return; }
+    if (!dataReady) { box.innerHTML = '<p class="rg-hint">⏳ Đang tải dữ liệu điểm…</p>'; whenReady(searchParent); return; }
+    const list = findStudents(q).slice(0, 12);
+    if (!list.length) { box.innerHTML = '<p class="rg-hint">Không tìm thấy học sinh tên này. Kiểm tra lại tên (có thể gõ không dấu) hoặc hỏi giáo viên.</p>'; return; }
+    box.innerHTML = '<p class="rg-hint">Chọn đúng tên của con:</p>' + list.map(x => {
+      const av = avatarOf(x.name);
+      return `<button type="button" class="rg-hit" data-pcid="${esc(x.cid)}" data-pst="${esc(x.stId)}"><span class="av" style="--ah:${av.hue}">${esc(av.ch)}</span><b>${esc(x.name)}</b><small>${esc(className(x.cid))}</small><span class="rg-go">Xem điểm ›</span></button>`;
+    }).join('');
+  }
+  function enterParent(cid, stId) {
+    PARENT = { cid, stId };
+    childScrolled = false;
+    document.documentElement.classList.add('parent-mode');
+    try { localStorage.setItem(PARENT_KEY, JSON.stringify(PARENT)); } catch (e) { /* bỏ qua */ }
+    setRole('parent');
+    ui.cls = cid; ui.sheet = 'trenlop'; ui.session = 'all';
+    pickCurrentMonth();
+    hideGate();
+    renderAll();
+  }
+  function exitRole() {
+    PARENT = null;
+    document.documentElement.classList.remove('parent-mode');
+    setRole(null);
+    try { localStorage.removeItem(PARENT_KEY); } catch (e) { /* bỏ qua */ }
+    $('#moreMenu').hidden = true;
+    renderAll();
+    showGate('rgPick');
+  }
+  let childScrolled = false;
+  function markChild() {
+    document.querySelectorAll('#content input, #content textarea, #content select').forEach(i => { i.readOnly = true; i.tabIndex = -1; if (i.tagName === 'SELECT') i.disabled = true; });
+    const tr = document.querySelector(`#content tr[data-st="${CSS.escape(PARENT.stId)}"]`);
+    if (!tr) return;
+    tr.classList.add('my-child');
+    if (!childScrolled) { childScrolled = true; setTimeout(() => tr.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }
+  }
+  // Phụ huynh: chặn mọi thao tác sửa trong bảng (chỉ xem, chuyển trang buổi / tháng)
+  const blockIn = e => PARENT && e.target.closest && (e.target.closest('#content') || e.target.closest('#monthTabs [data-delmonth], #monthTabs [data-renmonth], #addMonth'));
+  ['beforeinput', 'paste', 'drop', 'dblclick', 'dragstart'].forEach(ev => document.addEventListener(ev, e => { if (blockIn(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true));
+  document.addEventListener('click', e => {
+    if (!blockIn(e)) return;
+    if (e.target.closest('button, input, label, select, textarea, [data-attcell]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!PARENT) return;
+    if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (e.target.closest && e.target.closest('#content') && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  // Sự kiện của trang chọn vai trò
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-role], [data-rgback], [data-pcid], [data-exitrole]');
+    if (!t) return;
+    if (t.dataset.exitrole) { e.preventDefault(); if (PARENT || confirm('Thoát chế độ giáo viên? Lần sau vào cần nhập lại mật khẩu.')) exitRole(); return; }
+    if (t.dataset.role) { showGate(t.dataset.role === 'parent' ? 'rgParent' : 'rgTeacher'); return; }
+    if (t.dataset.rgback) { showGate('rgPick'); return; }
+    if (t.dataset.pcid) enterParent(t.dataset.pcid, t.dataset.pst);
+  });
+  let rgTimer = null;
+  $('#rgName').addEventListener('input', () => { clearTimeout(rgTimer); rgTimer = setTimeout(searchParent, 200); });
+  $('#rgName').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#rgResults .rg-hit'); if (f && $('#rgResults').querySelectorAll('.rg-hit').length === 1) f.click(); } });
+  $('#rgTeacherForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('#rgPass').value.trim() === TEACHER_PASSWORD) { setRole('teacher'); hideGate(); renderAll(); return; }
+    $('#rgMsg').textContent = 'Sai mật khẩu, thử lại nhé.';
+    $('#rgPass').select();
+  });
+
   setupChamPhieu();
   renderFontControls();
+  setTimeout(markReady, 8000);   // mạng chậm / không kết nối được: dùng dữ liệu đã lưu trên máy
+  // vai trò đã chọn trên máy này
+  (function initRole() {
+    const role = getRole();
+    if (role === 'teacher') { hideGate(); return; }
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(PARENT_KEY) || 'null'); } catch (e) { p = null; }
+    if (role === 'parent' && p && p.cid && p.stId) {
+      PARENT = p;
+      document.documentElement.classList.add('parent-mode');
+      ui.cls = p.cid; ui.sheet = 'trenlop';
+      hideGate();
+      // dữ liệu tải xong mà không còn học sinh này → về trang chọn
+      whenReady(() => { if (PARENT && !classData(PARENT.cid).students.some(x => x.id === PARENT.stId)) exitRole(); });
+      return;
+    }
+    showGate('rgPick');
+  })();
   if (isClassScore(ui.sheet)) pickCurrentMonth();   // mở web: hiện sheet đúng tháng hiện tại
   renderAll();
   baseline = clone(state);

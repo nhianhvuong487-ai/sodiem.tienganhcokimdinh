@@ -10,7 +10,7 @@ const CACHE_KEY = 'so-diem-data-v1';
   const app = window.SoDiem;
   if (!app) return;
   const cfg = window.FIREBASE_CONFIG;
-  if (!cfg || !cfg.projectId || !cfg.apiKey) { app.setStatus('local'); return; }
+  if (!cfg || !cfg.projectId || !cfg.apiKey) { app.setStatus('local'); if (app.localOnly) app.localOnly(); return; }
   const needLogin = window.REQUIRE_LOGIN !== false;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,6 +25,7 @@ const CACHE_KEY = 'so-diem-data-v1';
     if (needLogin) { au = await import(`${base}/firebase-auth.js`); auth = au.getAuth(fbApp); }
   } catch (err) {
     app.setStatus('error', err);
+    if (app.localOnly) app.localOnly();
     authMsg('Không tải được hệ thống đăng nhập. Kiểm tra mạng rồi tải lại trang.');
     return;
   }

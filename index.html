@@ -7,7 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Quicksand:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612281100">
+  <script>try { if (localStorage.getItem('so-diem-role') !== 'teacher') document.documentElement.classList.add('need-role'); } catch (e) { document.documentElement.classList.add('need-role'); }</script>
+  <link rel="stylesheet" href="style.css?v=202612291100">
 </head>
 <body>
   <div class="app" id="app">
@@ -17,7 +18,7 @@
         <span class="sb-logo">✦</span>
         <div class="sb-title"><b>Sổ Điểm</b><small>Tiếng Anh</small></div>
       </div>
-      <nav class="sb-classes" aria-label="Chuyển trang">
+      <nav class="sb-classes teacher-only" aria-label="Chuyển trang">
         <a class="sb-item active" href="./" title="Sổ điểm" style="text-decoration:none"><span class="sb-av">📒</span><span class="sb-name">Sổ điểm</span></a>
         <a class="sb-item" href="cham-phieu/" title="Chấm phiếu trắc nghiệm" style="text-decoration:none"><span class="sb-av">📝</span><span class="sb-name">Chấm phiếu</span></a>
       </nav>
@@ -55,6 +56,7 @@
             <button id="printBtn">🖨 In</button>
             <button id="backupBtn" title="Lấy toàn bộ dữ liệu (chép hoặc tải file)">💾 Sao lưu</button>
             <button id="restoreBtn" title="Dán hoặc chọn file sao lưu">↺ Khôi phục</button>
+            <button class="teacher-only" data-exitrole="1" title="Quay về trang chọn Phụ huynh / Giáo viên">↩ Thoát chế độ giáo viên</button>
           </div>
         </div>
         <div class="menu-wrap" id="userWrap" hidden>
@@ -188,6 +190,37 @@
     <div class="dialog-actions"><button type="button" class="btn primary" data-bgclose="1">Xong</button></div>
   </dialog>
 
+  <!-- Trang chọn vai trò: Phụ huynh (chỉ xem) / Giáo viên (mật khẩu) -->
+  <div class="role-gate" id="roleGate">
+    <div class="role-card">
+      <div class="auth-logo">✦</div>
+      <h1>Sổ Điểm</h1>
+      <p class="auth-sub">Tiếng Anh</p>
+      <div class="role-step" id="rgPick">
+        <p class="rg-q">Bạn là ai?</p>
+        <div class="role-pick">
+          <button type="button" data-role="parent"><span class="rp-ic">👪</span><b>Phụ huynh</b><small>Xem điểm của con</small></button>
+          <button type="button" data-role="teacher"><span class="rp-ic">🧑‍🏫</span><b>Giáo viên</b><small>Nhập và sửa điểm</small></button>
+        </div>
+      </div>
+      <div class="role-step" id="rgParent" hidden>
+        <label class="rg-label" for="rgName">Con bạn tên gì?</label>
+        <input type="text" id="rgName" placeholder="Nhập họ tên của con, VD: Nguyễn Thu An" autocomplete="off">
+        <div class="rg-results" id="rgResults"></div>
+        <button type="button" class="rg-back" data-rgback="1">‹ Quay lại</button>
+      </div>
+      <div class="role-step" id="rgTeacher" hidden>
+        <label class="rg-label" for="rgPass">Mật khẩu giáo viên</label>
+        <form id="rgTeacherForm" class="rg-pass">
+          <input type="password" id="rgPass" placeholder="Nhập mật khẩu" autocomplete="current-password" inputmode="numeric">
+          <button type="submit" class="btn primary">Vào sửa điểm</button>
+        </form>
+        <p class="rg-msg" id="rgMsg"></p>
+        <button type="button" class="rg-back" data-rgback="1">‹ Quay lại</button>
+      </div>
+    </div>
+  </div>
+
   <div class="auth-gate" id="authGate">
     <div class="auth-card">
       <div class="auth-logo">✦</div>
@@ -203,10 +236,10 @@
     </div>
   </div>
 
-  <script src="firebase-config.js?v=202612281100"></script>
+  <script src="firebase-config.js?v=202612291100"></script>
   <script>if (window.FIREBASE_CONFIG && window.REQUIRE_LOGIN !== false) document.documentElement.classList.add('need-login');</script>
-  <script src="app.js?v=202612281100"></script>
-  <script src="bg.js?v=202612281100"></script>
-  <script type="module" src="cloud.js?v=202612281100"></script>
+  <script src="app.js?v=202612291100"></script>
+  <script src="bg.js?v=202612291100"></script>
+  <script type="module" src="cloud.js?v=202612291100"></script>
 </body>
 </html>
