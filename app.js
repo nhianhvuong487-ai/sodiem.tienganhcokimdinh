@@ -19,6 +19,18 @@
   ];
   // Danh sách lớp có thể thêm / xoá (lưu trong state.config, đồng bộ qua doc "_config")
   let CLASSES = DEFAULT_CLASSES.map(c => Object.assign({}, c));
+  // Link riêng theo khối: ?lop=78 (lớp 7 + 8) hoặc ?lop=9 (các lớp 9). Không có → tất cả các lớp
+  const SITE = (() => { const v = (new URLSearchParams(location.search).get('lop') || '').replace(/\D/g, ''); return v === '78' || v === '9' ? v : ''; })();
+  const SITE_NAME = SITE === '78' ? 'Lớp 7 + 8' : SITE === '9' ? 'Các lớp 9' : '';
+  function inSite(c) {
+    if (!SITE) return true;
+    const m = String(c.group || c.name || c.id).match(/\d+/);
+    const n = m ? Number(m[0]) : NaN;
+    return SITE === '78' ? (n === 7 || n === 8) : n === 9;
+  }
+  /** Các lớp hiện trên link này */
+  function siteClasses() { return CLASSES.filter(inSite); }
+  function fixCls() { const v = siteClasses(); if (!v.some(c => c.id === ui.cls)) { ui.cls = v.length ? v[0].id : ui.cls; ui.session = 'all'; } }
   let TRASH = [];   // lớp đã xoá – vẫn giữ dữ liệu, khôi phục được
   const CONFIG_DOC = '_config';
   // Vai trò: phụ huynh chỉ xem điểm của con; giáo viên nhập mật khẩu để sửa
@@ -79,7 +91,7 @@
   const ui = Object.assign({ cls: '7', sheet: 'trenlop', session: 'all', font: FONTS[0].name, size: 14 }, load(UI_KEY) || {});
   applyConfig(state.config);
   if (!state.config) state.config = { classes: clone(CLASSES), trash: clone(TRASH) };
-  if (!CLASSES.some(c => c.id === ui.cls)) ui.cls = CLASSES.length ? CLASSES[0].id : '7';
+  fixCls();
 
   function applyConfig(cfg) {
     if (cfg && Array.isArray(cfg.classes)) {
@@ -271,7 +283,7 @@
       if (okCls) ui.cls = entry.view.cls;
       ui.sheet = entry.view.sheet;
     }
-    if (!CLASSES.some(c => c.id === ui.cls)) ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls;
+    fixCls();
     saveUI();
     renderClassTabs();
     renderSheetTabs();
@@ -397,7 +409,7 @@
     save();
     takeBaseline();
     if (configSnapshot() !== cfgBefore) {
-      if (!CLASSES.some(c => c.id === ui.cls)) { ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls; ui.session = 'all'; }
+      fixCls();
       validSheet();
       renderClassTabs();
       renderSheetTabs();
@@ -462,7 +474,7 @@
         state = { classes: {} };
         applyConfig(undefined);
         all[COL_CLASSES].forEach(d => applyDoc(COL_CLASSES, d.id, d.data));
-        if (!CLASSES.some(c => c.id === ui.cls)) { ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls; ui.session = 'all'; }
+        fixCls();
         all[COL_SHEETS].forEach(d => applyDoc(COL_SHEETS, d.id, d.data));
         validSheet();
         if (isClassScore(ui.sheet)) pickCurrentMonth();
@@ -817,12 +829,13 @@
     };
     let html = '';
     let i = 0;
-    while (i < CLASSES.length) {
-      const c = CLASSES[i];
+    const LIST = siteClasses();
+    while (i < LIST.length) {
+      const c = LIST[i];
       if (c.group) {
         const g = c.group;
         const members = [];
-        while (i < CLASSES.length && CLASSES[i].group === g) { members.push(CLASSES[i]); i++; }
+        while (i < LIST.length && LIST[i].group === g) { members.push(LIST[i]); i++; }
         const open = ui.folders[g] !== false || members.some(m => m.id === ui.cls);
         html += `<div class="sb-folder ${open ? 'open' : ''}">
           <button class="sb-folder-head" data-folder="${esc(g)}" title="${esc(g)}"><span class="caret">▸</span><span class="sb-av folder">📁</span><span class="sb-name">${esc(g)}</span><span class="cnt">${members.reduce((a, m) => a + classData(m.id).students.length, 0)}</span></button>
@@ -840,14 +853,14 @@
   /** Sĩ số từng lớp: số trên nút lớp + dòng tổng */
   function updateCounts() {
     let all = 0;
-    CLASSES.forEach(c => {
+    siteClasses().forEach(c => {
       const n = classData(c.id).students.length;
       all += n;
       const el = document.querySelector(`[data-cnt="${CSS.escape(c.id)}"]`);
       if (el) el.textContent = n;
     });
     const stat = document.getElementById('classStat');
-    if (stat) stat.innerHTML = `<b>${classData(ui.cls).students.length}</b> học sinh · cả trung tâm <b>${all}</b>`;
+    if (stat) stat.innerHTML = `<b>${classData(ui.cls).students.length}</b> học sinh · ${SITE ? esc(SITE_NAME) : 'cả trung tâm'} <b>${all}</b>`;
     const crumb = document.getElementById('crumbName');
     if (crumb) crumb.textContent = className(ui.cls);
   }
@@ -2050,7 +2063,7 @@
     const pos = CLASSES.findIndex(x => x.id === id);
     CLASSES = CLASSES.filter(x => x.id !== id);
     TRASH.unshift(Object.assign({}, c, { deletedAt: Date.now(), pos }));
-    if (ui.cls === id) { ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls; ui.session = 'all'; saveUI(); }
+    if (ui.cls === id) { fixCls(); saveUI(); }
     afterClassChange();
   }
   function restoreClass(id) {
@@ -2456,7 +2469,7 @@ ${sheet}</worksheet>`;
       if (!confirm('Khôi phục sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại' + (cloud ? ' (bảng điểm chung của mọi người)' : '') + '. Tiếp tục?')) return false;
       state = data;
       applyConfig(state.config);
-      if (!CLASSES.some(c => c.id === ui.cls)) ui.cls = CLASSES.length ? CLASSES[0].id : ui.cls;
+      fixCls();
       saveNow();
       renderAll();
       if (cloud) uploadAll();
@@ -3134,7 +3147,7 @@ ${sheet}</worksheet>`;
     if (n.length < 2) return [];
     const toks = n.split(' ');
     const out = [];
-    CLASSES.forEach(c => classData(c.id).students.forEach(st => {
+    siteClasses().forEach(c => classData(c.id).students.forEach(st => {
       const sn = normName(st.name), words = sn.split(' ');
       if (sn.includes(n) || toks.every(t => words.some(w => w.startsWith(t)))) out.push({ cid: c.id, stId: st.id, name: st.name, exact: sn === n });
     }));
@@ -3219,6 +3232,11 @@ ${sheet}</worksheet>`;
     $('#rgPass').select();
   });
 
+  if (SITE) {
+    document.title = 'Sổ Điểm – ' + SITE_NAME;
+    document.querySelectorAll('.sb-title small, #roleGate .auth-sub').forEach(el => { el.textContent = 'Tiếng Anh · ' + SITE_NAME; });
+    document.querySelectorAll('a[href="./"]').forEach(a => { a.href = './?lop=' + SITE; });
+  }
   setupChamPhieu();
   renderFontControls();
   setTimeout(markReady, 8000);   // mạng chậm / không kết nối được: dùng dữ liệu đã lưu trên máy
@@ -3228,13 +3246,13 @@ ${sheet}</worksheet>`;
     if (role === 'teacher') { hideGate(); return; }
     let p = null;
     try { p = JSON.parse(localStorage.getItem(PARENT_KEY) || 'null'); } catch (e) { p = null; }
-    if (role === 'parent' && p && p.cid && p.stId) {
+    if (role === 'parent' && p && p.cid && p.stId && inSite(classEntry(p.cid) || { id: p.cid })) {
       PARENT = p;
       document.documentElement.classList.add('parent-mode');
       ui.cls = p.cid; ui.sheet = 'trenlop';
       hideGate();
       // dữ liệu tải xong mà không còn học sinh này → về trang chọn
-      whenReady(() => { if (PARENT && !classData(PARENT.cid).students.some(x => x.id === PARENT.stId)) exitRole(); });
+      whenReady(() => { if (PARENT && (!inSite(classEntry(PARENT.cid) || {}) || !classData(PARENT.cid).students.some(x => x.id === PARENT.stId))) exitRole(); });
       return;
     }
     showGate('rgPick');
